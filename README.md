@@ -1,5 +1,7 @@
 # Circuit lab
 
+**[Open the web app → average-noob.github.io/circuit_visual](https://average-noob.github.io/circuit_visual/)**
+
 An interactive DC circuit teaching module for introductory physics (Physics 2).
 
 It covers five circuits: series, parallel, combination, RC (capacitor) and RL (inductor).
