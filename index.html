@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Circuit lab</title>
+<meta name="claude:search" content="An interactive DC circuit teaching module for introductory physics (Physics 2): series, parallel and combination resistor circuits, an RC capacitor circuit and an RL inductor circuit. Each circuit is drawn on engineering paper beside the same circuit as water pipes, in a 3D view of realistic parts that floats in free space and can be turned in any direction. Students drag sliders on a chalkboard panel and read meters, Kirchhoff budget bars, time graphs, guided questions and worked equations. It works like a PhET-style virtual circuit lab.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=STIX+Two+Text:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Paper for what you draw, chalkboard for what you measure. Colour only encodes physics:
+   red = high potential, blue = low potential, yellow = moving charge. */
+:root{color-scheme:light dark;--paper:light-dark(#fff,#0c1210);--ink:light-dark(#17211d,#e8eee9);--mute:light-dark(#55635c,#9fb0a6);--rule:light-dark(#d6ddd6,#26332c);--pad:light-dark(#f5f8ee,#111a16);--padline:light-dark(#d9e3cd,#1a2720);--padedge:light-dark(#a9bb98,#34473c);--board:light-dark(#24443c,#1b352e);--chalk:#f3f5ee;--chalkmute:#bdcbc0;--boardrule:#ffffff30;--red:light-dark(#d92b20,#ff6a5c);--blue:light-dark(#1c5fd6,#78aeff);--charge:#f5b800}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}
+h1,h2,.f{font-family:"STIX Two Text",Georgia,serif}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,input{font:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:end;gap:12px 24px;flex-wrap:wrap;padding-top:22px}
+.top h1{font-size:clamp(34px,4.8vw,50px);font-weight:700}
+.top p{margin:6px 0 0;color:var(--mute);max-width:60ch}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden;background:var(--paper)}
+.seg button{min-height:40px;padding:0 16px;border:0;background:none;color:var(--ink);font-weight:600;font-size:14px}
+.seg button.on{background:var(--ink);color:var(--paper)}
+#dseg button{min-height:44px;padding:0 22px;font-size:15px}
+.tabs{display:flex;gap:2px;margin-top:14px;border-bottom:2px solid var(--ink)}
+.tabs button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:6px 6px 0 0;background:none;color:var(--mute);font-weight:600}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--paper)}
+</style>
+<header class="wrap">
+  <div class="top">
+    <div>
+      <h1>Circuit lab</h1>
+      <p>Every circuit is drawn beside the same circuit built from water pipes. Change a value and watch both respond.</p>
+    </div>
+    <div class="seg" id="dseg" aria-label="View"><button data-d="3d">3D, free rotation</button><button data-d="2d">2D diagrams</button></div>
+  </div>
+  <div class="tabs scroll" role="tablist" id="tabs">
+    <button role="tab" data-m="series">Series</button>
+    <button role="tab" data-m="parallel">Parallel</button>
+    <button role="tab" data-m="combo">Combination</button>
+    <button role="tab" data-m="rc">RC capacitor</button>
+    <button role="tab" data-m="rl">RL inductor</button>
+  </div>
+</header>
+
+<style>
+.bench{padding-top:16px;padding-bottom:16px}
+.pair{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:620px){.pair{grid-template-columns:minmax(0,1fr)}}
+.board{margin:0;border:1px solid var(--padedge);border-radius:6px;overflow:hidden;background:var(--pad)}
+.board figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:2px 10px;flex-wrap:wrap;padding:7px 14px;border-bottom:1px solid var(--padedge)}
+.board figcaption b{font-size:16px}
+.board figcaption span{font-size:13px;color:var(--mute)}
+.board svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.board text{paint-order:stroke;stroke:var(--pad);stroke-width:4px;stroke-linejoin:round}
+.board [data-id]{cursor:pointer}
+.stagebox{border:1px solid var(--padedge);border-radius:6px;overflow:hidden}
+#stage{position:relative;height:clamp(360px,58vh,620px);background:#1b1e22;cursor:grab;touch-action:none}
+#stage canvas{display:block;width:100%;height:100%}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;background:var(--paper);color:var(--ink);border-radius:5px;padding:3px 8px;font-size:13px;line-height:1.3;white-space:nowrap;pointer-events:auto;cursor:pointer;box-shadow:0 1px 6px #0006}
+.lab b{display:block}
+.lab span{color:var(--mute)}
+.lab.sel{box-shadow:0 0 0 2.5px var(--red),0 1px 6px #0006}
+.bar3{position:absolute;left:10px;right:10px;top:10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;pointer-events:none}
+.bar3 .seg{pointer-events:auto;border-color:var(--paper)}
+#hint{position:absolute;left:10px;bottom:10px;font-size:13px;color:#eef1f3;background:#000a;padding:3px 9px;border-radius:5px;pointer-events:none}
+#load3{position:absolute;inset:0;display:grid;place-items:center;color:#d5dbe0;font-weight:600;padding:20px;text-align:center}
+</style>
+<section class="wrap bench">
+  <div class="pair" id="v2d">
+    <figure class="board">
+      <figcaption><b>Circuit</b><span id="cnote">charges drift with the current</span></figcaption>
+      <svg id="svg" viewBox="14 -6 584 382" role="img" aria-label="Circuit schematic">
+        <defs><pattern id="gp" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="var(--padline)" stroke-width="1"/></pattern></defs>
+        <rect x="14" y="-6" width="584" height="382" fill="url(#gp)"/>
+        <g id="gw"></g><g id="gd"></g><g id="gc"></g><g id="gt"></g>
+      </svg>
+    </figure>
+    <figure class="board">
+      <figcaption><b>Water analogy</b><span>the same circuit as pipes</span></figcaption>
+      <svg id="wsvg" viewBox="14 -6 584 382" role="img" aria-label="Water and pipe analogy of the circuit">
+        <rect x="14" y="-6" width="584" height="382" fill="url(#gp)"/>
+        <g id="ww"></g><g id="wd"></g><g id="wc"></g>
+      </svg>
+    </figure>
+  </div>
+  <div class="stagebox" id="v3d" hidden>
+    <div id="stage">
+      <div id="load3">Loading the 3D lab bench…</div>
+      <div id="labels"></div>
+      <div class="bar3">
+        <div class="seg" id="vseg"><button data-v="circuit">Circuit parts</button><button data-v="water">Water pipes</button></div>
+        <div class="seg"><button id="vspin">Spin</button><button id="vboard">Board</button><button id="vtop">Top view</button><button id="vreset">Reset view</button><button id="vlab">Labels</button></div>
+      </div>
+      <div id="hint">Drag to turn it any way, right-drag to move, scroll or pinch to zoom, click a part</div>
+    </div>
+  </div>
+</section>
+
+<style>
+.dock{background:var(--board);color:var(--chalk);padding:12px 0 18px}
+.selrow{display:flex;justify-content:space-between;gap:4px 24px;flex-wrap:wrap;align-items:baseline;padding-bottom:10px;border-bottom:1px solid var(--boardrule)}
+#selline{font-size:15px}
+#selline b:first-child{font:600 18px "STIX Two Text",Georgia,serif;margin-right:10px}
+#status{font-size:14px;color:var(--chalkmute)}
+#status::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--chalkmute)}
+#status.run::before{background:#8fe3a2}
+#status.stop::before{background:#ff9a8b}
+.dgrid{display:grid;gap:16px 30px;grid-template-columns:minmax(0,.82fr) minmax(0,1.2fr) minmax(0,1.1fr);padding-top:14px;align-items:start}
+.meters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}
+@media(max-width:940px){.dgrid{grid-template-columns:minmax(0,1fr)}.meters{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:560px){.meters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.meters div{border-top:2px solid var(--chalk);padding-top:5px}
+.meters small{display:block;font-size:13px;line-height:1.3;color:var(--chalkmute)}
+.meters b{display:block;font-weight:600;font-size:clamp(20px,2.3vw,26px);line-height:1.2;white-space:nowrap}
+.meters i{font-style:normal;font-size:13px;color:var(--chalkmute)}
+.sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:2px 22px}
+.sl{display:grid;grid-template-columns:auto 1fr;align-items:baseline}
+.sl span{font-weight:600;font-size:14px;white-space:nowrap}
+.sl output{justify-self:end;font-size:14px}
+.sl input{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--charge)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.btns button{min-height:40px;padding:0 14px;border:1.5px solid var(--chalk);border-radius:6px;background:none;color:var(--chalk);font-weight:600;font-size:14px}
+.btns button.on{background:var(--chalk);color:var(--board)}
+.btns button:disabled{opacity:.45;cursor:default}
+.opts{display:flex;flex-wrap:wrap;gap:0 20px;margin-top:6px}
+.tog{display:flex;align-items:center;gap:8px;min-height:40px;font-size:14px;cursor:pointer}
+.tog input{width:18px;height:18px;margin:0;accent-color:var(--charge)}
+.scope h3{font-size:13px;font-weight:600;color:var(--chalkmute);margin:0 0 5px}
+.bbar{display:flex;height:32px;border-radius:4px;overflow:hidden}
+.bbar div{overflow:hidden;white-space:nowrap;font-size:13px;line-height:32px;padding:0 7px;border-right:2px solid var(--board)}
+.bbar div[data-id]{cursor:pointer}
+.bbar div.sel{background:var(--chalk)!important;color:var(--board);font-weight:600}
+.bsum{font-size:13px;color:var(--chalkmute);margin:3px 0 12px}
+.gleg{display:flex;justify-content:space-between;font-size:13px;font-weight:600}
+#cv{display:block;width:100%;height:172px}
+</style>
+<section class="dock">
+  <div class="wrap">
+    <div class="selrow"><div id="selline"></div><div id="status"></div></div>
+    <div class="dgrid">
+      <div class="meters" id="big"></div>
+      <div>
+        <div class="sliders" id="ctl"></div>
+        <div class="btns" id="rcb" hidden>
+          <button id="bch">Charge</button><button id="bdis">Discharge</button><button id="bpause">Pause</button><button id="brs">Reset</button>
+        </div>
+        <div class="opts">
+          <label class="tog"><input type="checkbox" id="pot" checked> Color by potential</label>
+          <label class="tog"><input type="checkbox" id="elec"> Electron flow</label>
+          <label class="tog" id="bulbwrap"><input type="checkbox" id="bulb"> Light bulbs</label>
+        </div>
+      </div>
+      <div class="scope">
+        <div id="budget"></div>
+        <div id="gwrap" hidden>
+          <div class="gleg"><span id="gl1" style="color:#ff9a8b"></span><span id="gl2" style="color:#9ccaff"></span></div>
+          <canvas id="cv"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.study{display:grid;gap:30px 40px;grid-template-columns:repeat(2,minmax(0,1fr));padding-top:28px;padding-bottom:40px}
+@media(max-width:860px){.study{grid-template-columns:minmax(0,1fr)}}
+.panel{border-top:2px solid var(--ink);padding-top:12px}
+.panel h2{font-size:23px;margin-bottom:10px}
+.panel h3{font-size:15px;margin:18px 0 6px}
+.panel p{margin:0 0 10px;max-width:66ch}
+.amap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--rule)}
+.amap div{padding:6px 8px 6px 0;border-bottom:1px solid var(--rule);font-size:15px}
+.amap .h{font-weight:600;font-size:13px;color:var(--mute)}
+.note{font-size:14px;color:var(--mute);margin-top:10px!important}
+details{border-bottom:1px solid var(--rule);padding:10px 0}
+details:first-of-type{border-top:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:500}
+details p{margin:8px 0 2px 18px;color:var(--mute)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--rule)}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+th{font-size:13px;color:var(--mute);font-weight:600}
+tr.hi td{background:color-mix(in srgb,var(--charge) 22%,transparent)}
+.chk{display:grid;gap:6px}
+.chk b{white-space:nowrap}
+.chk div{padding:8px 12px;border-left:3px solid var(--board);background:var(--pad);font-size:15px}
+.eq p{font-size:15px}
+.eq .f{font-size:18px;line-height:1.45}
+.foot{background:var(--board);color:var(--chalkmute);font-size:14px;padding:16px 0}
+.foot b{color:var(--chalk)}
+</style>
+<section class="wrap study">
+  <article class="panel">
+    <h2>Key ideas</h2>
+    <div id="idea"></div>
+    <h3>How the water analogy maps</h3>
+    <div class="amap" id="amap"></div>
+    <p class="note">Where the analogy stops: pipe resistance grows as 1/r⁴ but wire resistance as 1/r², and water spills from an open pipe while charge cannot leave an open wire.</p>
+  </article>
+  <article class="panel">
+    <h2>Try this</h2>
+    <p>Predict the answer first, then test it with the sliders.</p>
+    <div id="tryit"></div>
+    <h3 id="seltitle"></h3>
+    <div id="sel"></div>
+  </article>
+  <article class="panel">
+    <h2>Every element</h2>
+    <table class="stack"><thead><tr><th>Element</th><th>Value</th><th>Current</th><th>Voltage</th><th>Power or energy</th></tr></thead><tbody id="tb"></tbody></table>
+    <h3>Kirchhoff's laws, checked with these numbers</h3>
+    <div class="chk" id="chk"></div>
+  </article>
+  <article class="panel eq">
+    <h2>The math, with your numbers</h2>
+    <div id="eq"></div>
+  </article>
+</section>
+<footer class="foot"><div class="wrap"><b>Model assumptions.</b> Wires have no resistance. Resistors and bulbs are ohmic, so a bulb's resistance does not change as it heats. The capacitor and inductor are ideal. Time-dependent circuits stop about 10 s after they reach steady state.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let S={mode:'series',dim:'3d',spin:false,board:false,eps:12,r:0.5,R1:10,R2:20,R3:30,Rk:10,C:200,RL:10,L:10,spd:1,sw:'charge',Vc:0,IL:0,t:0,pot:true,sel:'R1',view:'circuit',load:'res',flow:'conv',labels:true,paused:false,stopped:false};
+const SL=[['eps','EMF ε','V',1,24,0.5],['r','Internal resistance r','Ω',0,5,0.1],['R1','R₁','Ω',1,100,1],['R2','R₂','Ω',1,100,1],['R3','R₃','Ω',1,100,1],['Rk','R','kΩ',1,50,1],['C','C','μF',50,1000,10],['RL','R','Ω',1,50,1],['L','L','H',0.5,20,0.5],['spd','Time speed','×',0.25,4,0.25]];
+const SHOW={series:['eps','r','R1','R2','R3'],parallel:['eps','r','R1','R2','R3'],combo:['eps','r','R1','R2','R3'],rc:['eps','Rk','C','spd'],rl:['eps','RL','L','spd']};
+const NAME={R1:'R₁',R2:'R₂',R3:'R₃',R:'R',bat:'Battery',C:'Capacitor',L:'Inductor',S:'Switch'};
+const TR=()=>S.mode==='rc'||S.mode==='rl';
+
+/* ---------- teaching text ---------- */
+const IDEA={
+ series:['There is one path, so the current is the same everywhere. The voltage divides among the resistors in proportion to R, and R<sub>eq</sub> = R₁ + R₂ + R₃.','Every drop of water passes through each narrow section, so the flow rate is the same all the way round. The pressure drops most across the narrowest pipe.'],
+ parallel:['Every branch has the same voltage across it. The current splits so that the smallest R carries the most, and 1/R<sub>eq</sub> = 1/R₁ + 1/R₂ + 1/R₃.','The flow splits at the junction, and the widest pipe carries the most water. The flow coming in equals the flow going out. Every branch has the same pressure drop from the top pipe to the bottom pipe.'],
+ combo:['R₂ and R₃ are in parallel, and that pair is in series with R₁. Reduce the parallel pair first, then add R₁.','All the water squeezes through R₁ first. The rest of the pressure drop is shared by the two side-by-side pipes, R₂ and R₃.'],
+ rc:['Flip the switch to charge or discharge. The current starts at ε/R and decays, because the capacitor voltage grows and opposes the battery. After one time constant τ = RC, the capacitor has 63% of its final charge.','A pump pushes water against a rubber membrane. Water rushes in at first, then the membrane stretches and pushes back harder, so the flow slows. Bypass the pump and the membrane pushes the water back the other way.'],
+ rl:['The inductor opposes any change in current with a back EMF, V<sub>L</sub> = L dI/dt. When you energize it, the current rises gradually toward ε/R. When the battery is switched out, the inductor keeps the current flowing while it decays. τ = L/R.','A heavy water wheel sits in the pipe, and its inertia works like inductance. When the pump starts, the wheel resists speeding up, so the flow builds slowly. Bypass the pump and the spinning wheel keeps pushing water round until friction in the narrow pipe slows it.']};
+const AMAP=[['Battery, EMF ε','Pump, pressure rise'],['Potential V','Pressure'],['Current I','Flow rate'],['Resistor R','Narrow pipe'],['Wire','Wide pipe']];
+const AMAPX={rc:[['Capacitor C','Rubber membrane'],['Switch','Valve']],rl:[['Inductor L','Heavy water wheel'],['Switch','Valve']]};
+const TRY={
+ series:[['Set R₂ to 100 Ω. Which resistor now has the largest voltage, and what happens to the current through R₁?','R₂ takes the most voltage, because V = IR and the current is shared. The current falls everywhere, since R<sub>eq</sub> grew.'],
+  ['Raise the internal resistance r to 5 Ω. Why does the terminal voltage drop?','The battery loses Ir inside itself, so less than ε reaches the circuit.'],
+  ['Turn on Light bulbs. Which bulb is brightest?','The one with the largest R. All three carry the same current, and P = I²R.']],
+ parallel:[['Lower R₁ to 2 Ω. Where does most of the current go?','Through R₁. All branches share the same voltage, so I = V/R is largest for the smallest R.'],
+  ['Can you make R<sub>eq</sub> larger than the smallest branch resistance?','No. Adding a path always makes it easier for charge to flow.'],
+  ['Raise r to 3 Ω, then lower R₁. Why does the current in every other branch drop?','The larger total current increases the loss Ir inside the battery, so the terminal voltage falls for all branches.']],
+ combo:[['Make R₃ 100 Ω. What does the circuit turn into?','Almost a series circuit of R₁ and R₂. Very little current takes the R₃ branch.'],
+  ['Set R₂ equal to R₃. How does the current split?','Evenly. Each branch takes half of I.'],
+  ['Increase R₁. What happens to V₂ and V₃?','Both fall. R₁ takes a larger share of the terminal voltage, leaving less for the parallel pair.']],
+ rc:[['Double C. How long does it now take to reach 63% of ε?','Twice as long, because τ = RC doubles.'],
+  ['At the instant you flip to discharge, how do the current\'s direction and size compare with charging?','It reverses, and it starts at V₀/R.'],
+  ['When the capacitor is full, why does the current stop even though the battery is still connected?','V<sub>C</sub> equals ε, so no voltage is left across R: I = (ε − V<sub>C</sub>)/R = 0.']],
+ rl:[['Double L. Does the final current change?','No. It is still ε/R. Only the time to get there changes, because τ = L/R doubles.'],
+  ['Right after you energize, the current is nearly zero. Where is the battery\'s voltage?','Across the inductor: V<sub>L</sub> = ε at t = 0.'],
+  ['De-energize. Why doesn\'t the current stop at once?','A sudden stop would mean a huge dI/dt, and the inductor\'s back EMF opposes that. The stored energy ½LI² drains through R as heat.']]};
+const swName=()=>S.mode==='rl'?(S.sw==='charge'?'energize':'de-energize'):(S.sw==='charge'?'charge':'discharge');
+const valveName=()=>S.mode==='rl'?(S.sw==='charge'?'pump on':'bypass'):(S.sw==='charge'?'fill':'drain');
+
+/* ---------- numbers ---------- */
+const f3=x=>{const a=Math.abs(x);if(a<1e-9)return'0';return a>=100?x.toFixed(1):a>=10?x.toFixed(2):x.toFixed(3)};
+const fI=I=>Math.abs(I)<1?f3(I*1000)+' mA':f3(I)+' A';
+const fP=P=>Math.abs(P)<1?f3(P*1000)+' mW':f3(P)+' W';
+const fE=U=>Math.abs(U)<1?f3(U*1000)+' mJ':f3(U)+' J';
+const sig=x=>Math.abs(x)<1e-9?'0':String(Number(x.toPrecision(3)));
+const sI=I=>Math.abs(I)<1?sig(I*1000)+' mA':sig(I)+' A';
+const sP=P=>Math.abs(P)<1?sig(P*1000)+' mW':sig(P)+' W';
+const clamp01=x=>Math.max(0,Math.min(1,x));
+const P=(pts,I,V,tag)=>({pts,I,V,tag});
+const Rz=(id,x,y,o,R,I,unit='Ω',Rd=R)=>({t:'R',id,x,y,o,R,Rd,unit,I,V:I*R,P:I*I*R});
+const KVL='Voltage around the loop (loop rule)',KCL='Current at the junction (junction rule)';
+
+function model(){
+  const {eps,r,R1,R2,R3}=S;let m;
+  if(S.mode==='series'){
+    const Rt=R1+R2+R3+r,I=eps/Rt,Vt=eps-I*r,V1=I*R1,V2=I*R2,V3=I*R3;
+    m={k:120,I,Req:R1+R2+R3,Vt,pieces:[P([[60,160],[60,40],[170,40]],I,Vt,1),P([[230,40],[540,40],[540,140]],I,Vt-V1,1),P([[540,200],[540,300],[330,300]],I,Vt-V1-V2,1),P([[270,300],[60,300],[60,180]],I,0,1)],
+      comps:[{t:'B',id:'bat',I,Vt},Rz('R1',200,40,'h',R1,I),Rz('R2',540,170,'v',R2,I),Rz('R3',300,300,'h',R3,I)]};
+    m.bud=[{t:KVL,u:x=>f3(x)+' V',tot:`ε = ${f3(eps)} V`,s:[['bat','Ir',I*r],['R1','V₁',V1],['R2','V₂',V2],['R3','V₃',V3]]},{t:'Power share',u:fP,tot:`εI = ${fP(eps*I)}`,s:[['bat','r',I*I*r],['R1','P₁',I*V1],['R2','P₂',I*V2],['R3','P₃',I*V3]]}];
+    m.checks=[`Loop rule: ε − Ir − V₁ − V₂ − V₃ = ${f3(eps)} − ${f3(I*r)} − ${f3(V1)} − ${f3(V2)} − ${f3(V3)} = <b>${f3(eps-I*r-V1-V2-V3)} V</b>`,`The same current passes through each element: I = <b>${fI(I)}</b>`];
+    m.eq=`<p class="f">R<sub>eq</sub> = R₁ + R₂ + R₃ = ${R1} + ${R2} + ${R3} = ${f3(m.Req)} Ω</p><p class="f">I = ε / (R<sub>eq</sub> + r) = ${f3(eps)} / (${f3(m.Req)} + ${f3(r)}) = ${fI(I)}</p><p class="f">V<sub>terminal</sub> = ε − Ir = ${f3(Vt)} V</p><p>Voltage divider: V₁ / V<sub>terminal</sub> = R₁ / R<sub>eq</sub> = ${f3(R1/m.Req)}</p>`;
+  }else if(S.mode==='parallel'){
+    const Rp=1/(1/R1+1/R2+1/R3),I=eps/(Rp+r),Vt=eps-I*r,I1=Vt/R1,I2=Vt/R2,I3=Vt/R3;
+    m={k:120,I,Req:Rp,Vt,pieces:[P([[60,160],[60,40],[200,40]],I,Vt,1),P([[200,40],[340,40]],I2+I3,Vt),P([[340,40],[480,40]],I3,Vt),
+      P([[200,40],[200,140]],I1,Vt),P([[340,40],[340,140]],I2,Vt),P([[480,40],[480,140]],I3,Vt),
+      P([[200,200],[200,300]],I1,0),P([[340,200],[340,300]],I2,0),P([[480,200],[480,300]],I3,0),
+      P([[480,300],[340,300]],I3,0),P([[340,300],[200,300]],I2+I3,0),P([[200,300],[60,300],[60,180]],I,0,1)],
+      comps:[{t:'B',id:'bat',I,Vt},Rz('R1',200,170,'v',R1,I1),Rz('R2',340,170,'v',R2,I2),Rz('R3',480,170,'v',R3,I3)]};
+    m.bud=[{t:KVL,u:x=>f3(x)+' V',tot:`ε = ${f3(eps)} V`,s:[['bat','Ir',I*r],['','V across each branch',Vt]]},{t:KCL,u:fI,tot:`I = ${fI(I)}`,s:[['R1','I₁',I1],['R2','I₂',I2],['R3','I₃',I3]]}];
+    m.checks=[`Junction rule: I = I₁ + I₂ + I₃ → ${fI(I)} = ${fI(I1)} + ${fI(I2)} + ${fI(I3)} = <b>${fI(I1+I2+I3)}</b>`,`Loop rule, each branch: ε − Ir − V<sub>branch</sub> = ${f3(eps)} − ${f3(I*r)} − ${f3(Vt)} = <b>${f3(eps-I*r-Vt)} V</b>`];
+    m.eq=`<p class="f">1/R<sub>eq</sub> = 1/${R1} + 1/${R2} + 1/${R3} → R<sub>eq</sub> = ${f3(Rp)} Ω</p><p class="f">I = ε / (R<sub>eq</sub> + r) = ${fI(I)}</p><p class="f">Each branch: V = ${f3(Vt)} V, so I<sub>n</sub> = V / R<sub>n</sub></p><p>R<sub>eq</sub> is always smaller than the smallest branch resistance (${Math.min(R1,R2,R3)} Ω).</p>`;
+  }else if(S.mode==='combo'){
+    const R23=R2*R3/(R2+R3),I=eps/(R1+R23+r),Vt=eps-I*r,V1=I*R1,Va=Vt-V1,I2=Va/R2,I3=Va/R3;
+    m={k:120,I,Req:R1+R23,Vt,pieces:[P([[60,160],[60,40],[170,40]],I,Vt,1),P([[230,40],[320,40]],I,Va,1),P([[320,40],[540,40],[540,140]],I2,Va),P([[320,40],[320,140]],I3,Va),
+      P([[540,200],[540,300],[320,300]],I2,0),P([[320,200],[320,300]],I3,0),P([[320,300],[60,300],[60,180]],I,0,1)],
+      comps:[{t:'B',id:'bat',I,Vt},Rz('R1',200,40,'h',R1,I),Rz('R2',540,170,'v',R2,I2),Rz('R3',320,170,'v',R3,I3)]};
+    m.bud=[{t:KVL,u:x=>f3(x)+' V',tot:`ε = ${f3(eps)} V`,s:[['bat','Ir',I*r],['R1','V₁',V1],['','V₂ = V₃',Va]]},{t:KCL,u:fI,tot:`I = ${fI(I)}`,s:[['R2','I₂',I2],['R3','I₃',I3]]}];
+    m.checks=[`Junction rule: I = I₂ + I₃ → ${fI(I)} = ${fI(I2)} + ${fI(I3)} = <b>${fI(I2+I3)}</b>`,`Outer loop: ε − Ir − V₁ − V₂ = ${f3(eps)} − ${f3(I*r)} − ${f3(V1)} − ${f3(Va)} = <b>${f3(eps-I*r-V1-Va)} V</b>`,`Inner loop: V₂ − V₃ = ${f3(Va)} − ${f3(I3*R3)} = <b>${f3(Va-I3*R3)} V</b>`];
+    m.eq=`<p class="f">R₂₃ = R₂R₃ / (R₂ + R₃) = ${R2}·${R3} / ${R2+R3} = ${f3(R23)} Ω</p><p class="f">R<sub>eq</sub> = R₁ + R₂₃ = ${f3(R1+R23)} Ω</p><p class="f">I = ε / (R<sub>eq</sub> + r) = ${fI(I)}</p><p class="f">V₂ = V₃ = V<sub>terminal</sub> − IR₁ = ${f3(Va)} V</p>`;
+  }else if(S.mode==='rc'){
+    const R=S.Rk*1000,C=S.C*1e-6,tau=R*C,ch=S.sw==='charge',I=ch?(eps-S.Vc)/R:-S.Vc/R,I0=eps/R;
+    m={k:170/I0,I,tau,Req:R,Vt:ch?eps:0,
+      pieces:[P([[60,160],[60,40],[110,40]],ch?I:0,eps,0),P([[170,40],[250,40]],I,ch?eps:0,0),P([[310,40],[540,40],[540,162]],I,S.Vc,1),
+        P([[540,178],[540,300],[130,300]],I,0,1),P([[130,300],[60,300],[60,180]],ch?I:0,0),P([[130,300],[130,75]],ch?0:I,0)],
+      comps:[{t:'B',id:'bat',I:ch?I:0,Vt:eps},{t:'S',id:'S'},Rz('R',280,40,'h',R,I,'kΩ',S.Rk),{t:'C',id:'C',x:540,y:170,V:S.Vc,I,Q:C*S.Vc,U:0.5*C*S.Vc*S.Vc,P:S.Vc*I}]};
+    const VR=I*R;
+    m.checks=[ch?`Loop rule: ε − V<sub>R</sub> − V<sub>C</sub> = ${f3(eps)} − ${f3(VR)} − ${f3(S.Vc)} = <b>${f3(eps-VR-S.Vc)} V</b>`:`Loop rule, battery bypassed: V<sub>C</sub> + V<sub>R</sub> = ${f3(S.Vc)} + (${f3(VR)}) = <b>${f3(S.Vc+VR)} V</b>`,`The capacitor is at <b>${(100*S.Vc/eps).toFixed(1)}%</b> of ε after ${(S.t/tau).toFixed(2)} τ`];
+    m.eq=`<p class="f">τ = RC = (${S.Rk} kΩ)(${S.C} μF) = ${f3(tau)} s</p>`+(ch?`<p class="f">V<sub>C</sub>(t) = ε(1 − e<sup>−t/τ</sup>),&nbsp; I(t) = (ε/R) e<sup>−t/τ</sup></p><p>Starting current ε/R = ${fI(I0)}. At t = τ, V<sub>C</sub> = 0.632ε = ${f3(0.632*eps)} V.</p>`:`<p class="f">V<sub>C</sub>(t) = V₀ e<sup>−t/τ</sup>,&nbsp; I(t) = −(V₀/R) e<sup>−t/τ</sup></p><p>The current reverses direction. At t = τ, V<sub>C</sub> has dropped to 36.8% of where it started.</p>`)+`<p class="f">Q = CV<sub>C</sub> = ${f3(C*S.Vc*1000)} mC,&nbsp; U = ½CV<sub>C</sub>² = ${fE(0.5*C*S.Vc*S.Vc)}</p>`;
+  }else{
+    const R=S.RL,L=S.L,tau=L/R,ch=S.sw==='charge',I=S.IL,Imax=eps/R,VR=I*R,VL=ch?eps-VR:-VR;
+    m={k:170/Imax,I,tau,Req:R,Vt:ch?eps:0,VL,
+      pieces:[P([[60,160],[60,40],[110,40]],ch?I:0,eps,0),P([[170,40],[250,40]],I,ch?eps:0,0),P([[310,40],[540,40],[540,140]],I,VL,1),
+        P([[540,200],[540,300],[130,300]],I,0,1),P([[130,300],[60,300],[60,180]],ch?I:0,0),P([[130,300],[130,75]],ch?0:I,0)],
+      comps:[{t:'B',id:'bat',I:ch?I:0,Vt:eps},{t:'S',id:'S'},Rz('R',280,40,'h',R,I),{t:'L',id:'L',x:540,y:170,V:VL,I,U:0.5*L*I*I,P:VL*I}]};
+    m.checks=[ch?`Loop rule: ε − IR − V<sub>L</sub> = ${f3(eps)} − ${f3(VR)} − ${f3(VL)} = <b>${f3(eps-VR-VL)} V</b>`:`Loop rule, battery bypassed: IR + V<sub>L</sub> = ${f3(VR)} + (${f3(VL)}) = <b>${f3(VR+VL)} V</b>`,`The current is at <b>${(100*I/Imax).toFixed(1)}%</b> of ε/R after ${(S.t/tau).toFixed(2)} τ`];
+    m.eq=`<p class="f">τ = L/R = ${S.L} H / ${R} Ω = ${f3(tau)} s</p>`+(ch?`<p class="f">I(t) = (ε/R)(1 − e<sup>−t/τ</sup>),&nbsp; V<sub>L</sub>(t) = ε e<sup>−t/τ</sup></p><p>Final current ε/R = ${fI(Imax)}. At the instant the switch closes, I = 0 and the whole ε appears across the inductor. At t = τ, I = 0.632 ε/R = ${fI(0.632*Imax)}.</p>`:`<p class="f">I(t) = I₀ e<sup>−t/τ</sup>,&nbsp; V<sub>L</sub> = −IR</p><p>The current keeps its direction. The inductor now acts like a source and gives up its stored energy to the resistor as heat.</p>`)+`<p class="f">Back EMF: V<sub>L</sub> = L dI/dt = ${f3(VL)} V,&nbsp; dI/dt = ${f3(VL/L)} A/s</p><p class="f">Energy in the magnetic field: U = ½LI² = ${fE(0.5*L*I*I)}</p>`;
+  }
+  return m;
+}
+
+/* ================= panels shared by 2D and 3D ================= */
+let M=model();
+const bulbs=()=>S.load==='bulb'&&!TR();
+const glowOf=P=>1-Math.exp(-Math.abs(P)/3);
+function selInfo(c){
+  if(c.t==='R')return bulbs()?[`Bulb ${NAME[c.id]}`,`P = I²R = (${fI(c.I)})²(${c.Rd} Ω) = <b>${fP(c.P)}</b>, with <b>${f3(c.V)} V</b> across it`,'Brightness follows power. Compare series and parallel: the same bulbs are much brighter in parallel, because each one gets the full terminal voltage.']
+    :[NAME[c.id],`V = IR = (${fI(c.I)})(${c.Rd} ${c.unit}) = <b>${f3(c.V)} V</b>, and P = I²R = <b>${fP(c.P)}</b>`,'In the water view this is a narrow pipe. A larger R means a narrower pipe and a bigger pressure drop for the same flow. The power I²R leaves the circuit as heat.'];
+  if(c.t==='B')return['Battery',TR()?`ε = <b>${f3(S.eps)} V</b>, supplying εI = <b>${fP(S.eps*c.I)}</b>`:`V<sub>terminal</sub> = ε − Ir = ${f3(S.eps)} − ${f3(M.I*S.r)} = <b>${f3(M.Vt)} V</b>, supplying εI = <b>${fP(S.eps*c.I)}</b>`,TR()?'In the water view this is the pump. It raises the pressure by a fixed amount.':`The ${f3(S.eps-M.Vt)} V lost across the internal resistance heats the battery itself (${fP(M.I*M.I*S.r)}). In the water view the battery is the pump.`];
+  if(c.t==='C')return['Capacitor',`Q = CV<sub>C</sub> = <b>${f3(c.Q*1000)} mC</b>, and U = ½CV<sub>C</sub>² = <b>${fE(c.U)}</b>`,'No charge crosses the gap. Charge piles up on one plate and leaves the other, like water stretching a rubber membrane. The stretched membrane pushes back, just as V<sub>C</sub> opposes the battery.'];
+  if(c.t==='L')return['Inductor',`V<sub>L</sub> = L dI/dt = <b>${f3(c.V)} V</b>, and U = ½LI² = <b>${fE(c.U)}</b>`,'An inductor fights changes in current, not current itself. Once I is steady, V<sub>L</sub> = 0 and the inductor acts like a plain wire. In the water view it is a heavy wheel: hard to speed up and hard to stop.'];
+  const part=S.mode==='rl'?'inductor':'capacitor';
+  return['Switch',`Position: <b>${swName()}</b>. Click the switch to flip it.`,`In the up position the battery is in series with R and the ${part}. In the down position the battery is out of the loop, so only R and the ${part} remain.`];
+}
+function drawStatic(){
+  M=model();
+  const tm=['Elapsed time t',f3(S.t)+' s',TR()?(S.t/M.tau).toFixed(2)+' τ':''];
+  const big=S.mode==='rc'?[['Capacitor voltage V<sub>C</sub>',f3(S.Vc)+' V'],['Current I',fI(M.I)],['Time constant τ = RC',f3(M.tau)+' s'],tm]
+    :S.mode==='rl'?[['Current I',fI(M.I)],['Inductor voltage V<sub>L</sub>',f3(M.VL)+' V'],['Time constant τ = L/R',f3(M.tau)+' s'],tm]
+    :[['Equivalent resistance',f3(M.Req)+' Ω'],['Battery current',fI(M.I)],['Terminal voltage',f3(M.Vt)+' V'],['Power from battery',fP(S.eps*M.I)]];
+  $('big').innerHTML=big.map(([a,b,c])=>`<div><small>${a}</small><b>${b}</b>${c?`<i>${c}</i>`:''}</div>`).join('');
+  const rows=M.comps.filter(c=>c.t!=='S').map(c=>{
+    if(c.t==='B')return['bat','Battery',TR()?'ideal':`r = ${f3(S.r)} Ω`,fI(c.I),`ε = ${f3(S.eps)} V`,fP(S.eps*c.I)+' out'];
+    if(c.t==='C')return['C','Capacitor',`${S.C} μF`,fI(c.I),f3(c.V)+' V',fE(c.U)+' stored'];
+    if(c.t==='L')return['L','Inductor',`${S.L} H`,fI(c.I),f3(c.V)+' V',fE(c.U)+' stored'];
+    return[c.id,(bulbs()?'Bulb ':'')+NAME[c.id],`${c.Rd} ${c.unit}`,fI(c.I),f3(c.V)+' V',fP(c.P)]});
+  $('tb').innerHTML=rows.map(r=>`<tr class="${r[0]===S.sel?'hi':''}">${r.slice(1).map(x=>`<td>${x}</td>`).join('')}</tr>`).join('');
+  $('chk').innerHTML=M.checks.map(c=>`<div>${c}</div>`).join('');
+  $('eq').innerHTML=M.eq;
+  const c=M.comps.find(x=>x.id===S.sel)||M.comps.find(x=>x.t==='R');S.sel=c.id;
+  const [nm,line,more]=selInfo(c);
+  $('selline').innerHTML=`<b>${nm}</b>${line}`;$('seltitle').textContent=`Selected part: ${nm}`;$('sel').innerHTML=`<p>${line}.</p><p>${more}</p>`;
+  const st=$('status');st.hidden=!TR();
+  if(TR()){const zero=!(S.mode==='rl'&&S.sw==='charge');
+    st.className=S.stopped?'stop':S.paused?'':'run';
+    st.textContent=S.stopped?(zero?'Stopped: the current has fallen to zero. Flip the switch to run again.':'Stopped: steady state, the current is constant. Flip the switch to run again.'):S.paused?'Paused':'Running';
+    $('bpause').textContent=S.paused?'Resume':'Pause';$('bpause').disabled=S.stopped}
+  budget();
+  if(S.dim==='2d')draw2D();
+  else{for(const c of M.comps){const L=D.labs[c.id];if(L){L.el.innerHTML=labelText(c);L.el.classList.toggle('sel',c.id===S.sel)}}
+    if(D.ring&&D.pos[S.sel]){D.ring.position.x=D.pos[S.sel].x;D.ring.position.z=D.pos[S.sel].z;D.ring.visible=true}}
+}
+function budget(){
+  const el=$('budget');el.hidden=TR();if(TR())return;
+  el.innerHTML=M.bud.map(b=>{const tot=b.s.reduce((a,s)=>a+s[2],0)||1;
+    return`<h3>${b.t}</h3><div class="bbar">${b.s.map(([id,nm,v],i)=>{const pc=100*v/tot,txt=pc>=26?`${nm} ${b.u(v)}`:pc>=8?nm:'';
+      return`<div ${id?`data-id="${id}"`:''} class="${id&&id===S.sel?'sel':''}" title="${nm} = ${b.u(v)}" style="width:${pc.toFixed(2)}%;background:rgba(243,245,238,${.14+.13*i})">${txt}</div>`}).join('')}</div><p class="bsum">The parts add up to ${b.tot}</p>`}).join('');
+}
+function renderStudy(){
+  $('idea').innerHTML=`<p>${IDEA[S.mode][0]}</p><p><b>In the pipes.</b> ${IDEA[S.mode][1]}</p>`;
+  $('amap').innerHTML='<div class="h">In the circuit</div><div class="h">In the pipes</div>'+[...AMAP,...(AMAPX[S.mode]||[])].map(([a,b])=>`<div>${a}</div><div>${b}</div>`).join('');
+  $('tryit').innerHTML=TRY[S.mode].map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
+}
+
+/* ---------- time graph (drawn on the chalkboard) ---------- */
+let hist=[];
+const cv=$('cv');
+function drawGraph(){
+  if(!TR())return;
+  const w=cv.clientWidth,hh=cv.clientHeight,dpr=devicePixelRatio||1;if(!w)return;
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(hh*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(hh*dpr)}
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,hh);
+  const chalk='#f3f5ee',mute='#bdcbc0',line='rgba(255,255,255,.2)',red='#ff9a8b',blue='#9ccaff',rc=S.mode==='rc';
+  const tau=M.tau,xmax=Math.max(5*tau,Math.min(S.t,12*tau)),L=40,R=w-44,T0=10,B=hh-22,X=t=>L+(R-L)*t/xmax,Y=f=>B-(B-T0)*f;
+  const Im=rc?S.eps/(S.Rk*1000):S.eps/S.RL,lv=rc?S.eps:Im,rv=rc?Im*1000:S.eps;
+  g.font='13px "IBM Plex Sans",sans-serif';g.lineWidth=1;g.strokeStyle=line;g.fillStyle=mute;g.textAlign='center';
+  const stepK=Math.max(1,Math.ceil(xmax/tau/6));
+  for(let k=1;k*tau<=xmax+1e-9;k++){const x=X(k*tau);g.setLineDash([3,4]);g.beginPath();g.moveTo(x,T0);g.lineTo(x,B);g.stroke();g.setLineDash([]);if(k%stepK===0)g.fillText(k+'τ',x,B+16)}
+  [0,.5,1].forEach(f=>{g.textAlign='right';g.fillStyle=red;g.fillText(sig(f*lv),L-6,Y(f)+4);g.textAlign='left';g.fillStyle=blue;g.fillText(sig(f*rv),R+6,Y(f)+4)});
+  const ref=S.sw==='charge'?0.632:0.368;g.strokeStyle=chalk;g.globalAlpha=.45;g.setLineDash([2,3]);g.beginPath();g.moveTo(L,Y(ref));g.lineTo(R,Y(ref));g.stroke();g.setLineDash([]);g.globalAlpha=1;
+  g.fillStyle=mute;g.textAlign='right';g.fillText((ref*100).toFixed(1)+'%',R-4,Y(ref)-4);
+  g.strokeStyle=chalk;g.beginPath();g.moveTo(L,T0);g.lineTo(L,B);g.lineTo(R,B);g.lineTo(R,T0);g.stroke();
+  const plot=(k,c)=>{g.strokeStyle=c;g.lineWidth=3;g.lineJoin='round';g.beginPath();hist.forEach((p,i)=>{const x=X(p.t),y=Y(clamp01(p[k]));i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()};
+  plot('a',red);plot('b',blue);
+}
+new ResizeObserver(drawGraph).observe(cv);
+
+/* ================= 2D drawings ================= */
+const dark=()=>document.documentElement.dataset.theme==='dark'||(document.documentElement.dataset.theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
+const col=V=>{if(!S.pot)return'var(--ink)';const f=clamp01(V/S.eps);return`hsl(${220+140*f} 80% ${dark()?62:45}%)`};
+const wc=V=>{if(!S.pot)return dark()?'hsl(208 70% 45%)':'hsl(208 75% 62%)';const f=clamp01(V/S.eps);return dark()?`hsl(208 80% ${24+42*f}%)`:`hsl(208 85% ${86-46*f}%)`};
+const pstr=pts=>pts.map(p=>p.join(',')).join(' ');
+let cmp=false,ph2=[],angP=0,angW=0;   // cmp: the board is narrow, so labels get larger and shorter
+const T1=(x,y,s,a='start',fill='var(--ink)',z)=>`<text x="${x}" y="${y}" text-anchor="${a}" font-size="${z||(cmp?23:14)}" font-weight="600" fill="${fill}">${s}</text>`;
+const T2=(x,y,s,a='start')=>cmp?'':`<text x="${x}" y="${y}" text-anchor="${a}" font-size="12" fill="var(--mute)">${s}</text>`;
+function lbl(c,main,sub){
+  if(c.o==='h'){const up=c.y<170;return T1(c.x,up?c.y-(cmp?17:33):c.y+(cmp?40:31),main,'middle')+T2(c.x,up?c.y-18:c.y+46,sub,'middle')}
+  const e=c.x>=520,x=e?c.x-23:c.x+23,a=e?'end':'start',dy=S.mode==='combo'&&!cmp?(e?18:-18):0;   // stagger the two branch labels in the combination circuit
+  return T1(x,(cmp?c.y+8:c.y-2)+dy,main,a)+T2(x,c.y+14+dy,sub,a)}
+const longest=p=>{let best=0,bi=0;for(let i=0;i<p.pts.length-1;i++){const d=Math.hypot(p.pts[i+1][0]-p.pts[i][0],p.pts[i+1][1]-p.pts[i][1]);if(d>best){best=d;bi=i}}return[p.pts[bi],p.pts[bi+1]]};
+function arrows(water){const s=cmp?9:6.5;return M.pieces.map(p=>{if(Math.abs(M.k*p.I)<1)return'';
+  const [a,b]=longest(p),len=Math.hypot(b[0]-a[0],b[1]-a[1]),sg=Math.sign(p.I),dx=sg*(b[0]-a[0])/len,dy=sg*(b[1]-a[1])/len,x=a[0]+(b[0]-a[0])*.3,y=a[1]+(b[1]-a[1])*.3;
+  const pts=[[x+dx*s*1.3,y+dy*s*1.3],[x-dx*s*.8-dy*s,y-dy*s*.8+dx*s],[x-dx*s*.8+dy*s,y-dy*s*.8-dx*s]].map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ');
+  return water?`<polygon points="${pts}" fill="#fff" stroke="var(--ink)" stroke-width="1.2"/>`:`<polygon points="${pts}" fill="var(--ink)" stroke="var(--pad)" stroke-width="1.5"/>`}).join('')}
+function tags(){if(!S.pot)return'';return M.pieces.filter(p=>p.tag).map(p=>{const [a,b]=longest(p),x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,h=a[1]===b[1],hw=cmp?38:27,hh=cmp?14:10.5;
+  const tx=h?x:x+(x<300?1:-1)*(hw+9),ty=h?y+(y<170?1:-1)*(hh+9):y;
+  return`<g><rect x="${tx-hw}" y="${ty-hh}" width="${hw*2}" height="${hh*2}" rx="${hh}" fill="var(--pad)" style="stroke:${col(p.V)}" stroke-width="2"/><text x="${tx}" y="${ty+(cmp?6:4.5)}" text-anchor="middle" font-size="${cmp?17:12}" font-weight="600" fill="var(--ink)">${sig(p.V)} V</text></g>`}).join('')}
+function legend(w){if(!S.pot)return'';const n=12,x0=w?74:62,z=cmp?17:12;let s='';for(let i=0;i<n;i++)s+=`<rect x="${x0+i*10}" y="356" width="10.5" height="10" style="fill:${(w?wc:col)(S.eps*i/(n-1))}"/>`;
+  return`<text x="30" y="366" font-size="${z}" fill="var(--mute)">${w?'low':'0 V'}</text>${s}<rect x="${x0}" y="356" width="${n*10}" height="10" fill="none" stroke="var(--ink)" stroke-width=".8"/><text x="${x0+n*10+7}" y="366" font-size="${z}" fill="var(--mute)">${w?'high pressure':`ε = ${sig(S.eps)} V`}</text>`}
+function draw2D(){
+  if(ph2.length!==M.pieces.length)ph2=M.pieces.map(()=>0);
+  const Pmax=Math.max(...M.comps.filter(c=>c.t==='R').map(c=>Math.abs(c.P)),1e-12);
+  $('gw').innerHTML=M.pieces.map(p=>`<polyline points="${pstr(p.pts)}" fill="none" style="stroke:${col(p.V)}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><title>Potential ${f3(p.V)} V</title></polyline>`).join('')+arrows(false);
+  $('gc').innerHTML=M.comps.map(c=>comp(c,Pmax)).join('');
+  $('gt').innerHTML=tags()+legend(false);
+  $('ww').innerHTML=M.pieces.map(p=>`<polyline points="${pstr(p.pts)}" fill="none" stroke="var(--ink)" stroke-width="16" stroke-linejoin="round" stroke-linecap="round"/>`).join('')
+    +M.pieces.map(p=>`<polyline points="${pstr(p.pts)}" fill="none" style="stroke:${wc(p.V)}" stroke-width="11.5" stroke-linejoin="round" stroke-linecap="round"><title>Pressure ↔ ${f3(p.V)} V</title></polyline>`).join('')+arrows(true);
+  $('wc').innerHTML=M.comps.map(c=>wcomp(c,Pmax)).join('')+legend(true);
+}
+const grp=(c,s)=>`<g data-id="${c.id}" tabindex="0" role="button" aria-label="${NAME[c.id]}">${s}</g>`;
+const selBox=(c,x,y,w,h,fill='var(--pad)')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5" fill="${fill}" ${c.id===S.sel?'stroke="var(--red)" stroke-width="2" stroke-dasharray="5 3"':'stroke="none"'}/>`;
+function comp(c,Pmax){
+  if(c.t==='B'){const lx=TR()?146:98;return grp(c,selBox(c,32,150,56,40)+`<path d="M60 160V164M60 176V180" stroke="var(--ink)" stroke-width="3"/><line x1="40" y1="164" x2="80" y2="164" stroke="var(--ink)" stroke-width="3"/><line x1="50" y1="176" x2="70" y2="176" stroke="var(--ink)" stroke-width="7"/>`+T1(83,159,'+','start','var(--red)')+T1(lx,cmp?180:174,`ε ${sig(S.eps)} V`)+(TR()?'':T2(lx,190,`r ${sig(S.r)} Ω`)))}
+  if(c.t==='S'){const to=S.sw==='charge'?[110,40]:[130,75];return grp(c,selBox(c,98,27,84,60,'transparent')+`<line x1="170" y1="40" x2="${to[0]}" y2="${to[1]}" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>${[[110,40],[130,75],[170,40]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="var(--pad)" stroke="var(--ink)" stroke-width="2.5"/>`).join('')}`+T1(140,20,`S: ${swName()}`,'middle','var(--ink)',cmp?18:12))}
+  if(c.t==='C'){const f=clamp01(c.V/S.eps);return grp(c,selBox(c,510,154,60,32)+`<rect x="518" y="163" width="44" height="14" fill="var(--red)" opacity="${(0.5*f).toFixed(3)}"/><path d="M516 162H564M516 178H564" stroke="var(--ink)" stroke-width="4"/>`+T1(502,cmp?178:164,`C ${S.C} μF`,'end')+T2(502,180,`Q ${sig(c.Q*1000)} mC`,'end')+(f>.02?T1(572,158,'+','start','var(--red)')+T1(572,197,'−','start','var(--blue)'):''))}
+  if(c.t==='L'){let d='M540 140';for(let i=0;i<4;i++)d+=' a7.5 7.5 0 0 1 0 15';const f=Math.min(1,Math.abs(c.I)/(S.eps/S.RL));
+    return grp(c,selBox(c,522,134,40,72)+[0,1,2].map(i=>`<ellipse cx="548" cy="170" rx="${20+i*9}" ry="${38+i*8}" fill="none" stroke="var(--blue)" stroke-width="1.5" opacity="${(0.75*f).toFixed(3)}"/>`).join('')+`<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="3"/>`+T1(512,cmp?178:160,`L ${S.L} H`,'end')+T2(512,176,`back EMF ${sig(c.V)} V`,'end')+T2(512,192,sI(c.I),'end'))}
+  const h=c.o==='h',heat=Math.round(100*Math.abs(c.P)/Pmax),box=h?selBox(c,c.x-34,c.y-15,68,30):selBox(c,c.x-15,c.y-34,30,68);
+  const main=`${NAME[c.id]} ${c.Rd} ${c.unit}`,sub=bulbs()?`${sI(c.I)}, ${sP(c.P)}`:`${sI(c.I)}, ${sig(c.V)} V`;
+  if(bulbs()){const g=glowOf(c.P),e=h?`M${c.x-30} ${c.y}H${c.x-13}M${c.x+13} ${c.y}H${c.x+30}`:`M${c.x} ${c.y-30}V${c.y-13}M${c.x} ${c.y+13}V${c.y+30}`;
+    return grp(c,box+`<circle cx="${c.x}" cy="${c.y}" r="${(16+g*16).toFixed(1)}" fill="var(--charge)" opacity="${(g*.6).toFixed(3)}"/><path d="${e}" stroke="var(--ink)" stroke-width="3"/><circle cx="${c.x}" cy="${c.y}" r="13" fill="color-mix(in srgb,var(--charge) ${Math.round(g*100)}%,var(--pad))" stroke="var(--ink)" stroke-width="3"/><path d="M${c.x-9} ${c.y-9}l18 18M${c.x+9} ${c.y-9}l-18 18" stroke="var(--ink)" stroke-width="2.5"/>`+lbl(c,main,sub))}
+  const n=6,L=60,A=9,pts=[];for(let i=0;i<=n*2;i++){const s=-L/2+(L*i)/(n*2),a=i===0||i===n*2?0:(i%2?A:-A);pts.push(h?[c.x+s,c.y+a]:[c.x+a,c.y+s])}
+  return grp(c,box+`<rect x="${h?c.x-32:c.x-13}" y="${h?c.y-13:c.y-32}" width="${h?64:26}" height="${h?26:64}" rx="4" fill="var(--red)" opacity="${(0.22*heat/100).toFixed(3)}"/><polyline points="${pstr(pts)}" fill="none" style="stroke:color-mix(in srgb,var(--red) ${heat}%,var(--ink))" stroke-width="3" stroke-linejoin="round"/>`+lbl(c,main,sub));
+}
+function wcomp(c,Pmax){
+  const ring=(r)=>c.id===S.sel?`<circle cx="${c.x||60}" cy="${c.y||170}" r="${r}" fill="none" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 3"/>`:'';
+  if(c.t==='B'){const lx=TR()?150:94;return grp(c,ring(32)+`<circle cx="60" cy="170" r="25" fill="${wc(S.eps/2)}" stroke="var(--ink)" stroke-width="4"/><g id="imp">${[0,90,180,270].map(a=>`<path d="M60 170 L57 149 Q71 152 67 167Z" transform="rotate(${a} 60 170)" fill="var(--ink)"/>`).join('')}</g><circle cx="60" cy="170" r="4" fill="var(--red)"/>`+T1(lx,cmp?178:166,'Pump')+(S.mode==='parallel'?'':T2(lx,182,`pressure rise ↔ ${sig(S.eps)} V`)))}
+  if(c.t==='S'){const to=S.sw==='charge'?[110,40]:[130,75],v=S.sw==='charge'?S.eps:0;return grp(c,selBox(c,98,24,84,64,'transparent')+`<line x1="170" y1="40" x2="${to[0]}" y2="${to[1]}" stroke="var(--ink)" stroke-width="16" stroke-linecap="round"/><line x1="170" y1="40" x2="${to[0]}" y2="${to[1]}" style="stroke:${wc(v)}" stroke-width="11.5" stroke-linecap="round"/><circle cx="170" cy="40" r="9" fill="var(--pad)" stroke="var(--ink)" stroke-width="3"/><line x1="164" y1="34" x2="176" y2="46" stroke="var(--red)" stroke-width="3"/>`+T1(140,18,`Valve: ${valveName()}`,'middle','var(--ink)',cmp?18:12))}
+  if(c.t==='C'){const f=Math.max(-1,Math.min(1,c.V/S.eps)),b=170+18*f;return grp(c,(c.id===S.sel?'<rect x="509" y="139" width="62" height="62" rx="8" fill="none" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 3"/>':'')+`<rect x="516" y="146" width="48" height="48" rx="6" fill="var(--ink)"/><rect x="520" y="150" width="40" height="40" rx="3" fill="${wc(0)}"/><path d="M520 170 Q540 ${b} 560 170 L560 150 L520 150Z" fill="${wc(c.V)}"/><path d="M520 170 Q540 ${b} 560 170" fill="none" stroke="var(--red)" stroke-width="3"/>`+T1(506,cmp?178:164,cmp?'Membrane':'Rubber membrane','end')+T2(506,180,`stretch ↔ Q ${sig(c.Q*1000)} mC`,'end'))}
+  if(c.t==='L')return grp(c,ring(41)+`<circle cx="540" cy="170" r="31" fill="${wc(Math.max(0,c.V)/2)}" stroke="var(--ink)" stroke-width="8"/><g id="wheel">${Array.from({length:8},(_,i)=>`<g transform="rotate(${i*45} 540 170)"><line x1="540" y1="170" x2="540" y2="144" stroke="var(--ink)" stroke-width="3"/><rect x="535" y="142" width="10" height="11" fill="var(--red)"/></g>`).join('')}</g><circle cx="540" cy="170" r="6" fill="var(--ink)"/>`+T1(494,cmp?178:166,cmp?'Heavy wheel':'Heavy water wheel','end')+T2(494,182,`spin ↔ ${sI(c.I)}`,'end'));
+  const h=c.o==='h',w=Math.max(3,Math.min(11,55/c.Rd**0.6)),heat=Math.abs(c.P)/Pmax;
+  const ends=h?[[c.x-30,c.y],[c.x+30,c.y]]:[[c.x,c.y-30],[c.x,c.y+30]];
+  const touch=M.pieces.filter(p=>[p.pts[0],p.pts[p.pts.length-1]].some(q=>ends.some(e=>Math.hypot(q[0]-e[0],q[1]-e[1])<2)));
+  const Vhi=touch.length?Math.max(...touch.map(p=>p.V)):S.eps/2,Vmid=Vhi-Math.abs(c.V)/2;
+  const xy=pts=>pts.map(([s,a])=>h?[c.x+s,c.y+a]:[c.x+a,c.y+s]).map(p=>p.join(',')).join(' ');
+  const out=[[-32,-8],[-20,-(w/2+2.5)],[20,-(w/2+2.5)],[32,-8],[32,8],[20,w/2+2.5],[-20,w/2+2.5],[-32,8]];
+  const inn=[[-33,-5.75],[-20,-w/2],[20,-w/2],[33,-5.75],[33,5.75],[20,w/2],[-20,w/2],[-33,5.75]];
+  return grp(c,(c.id===S.sel?`<rect x="${h?c.x-37:c.x-16}" y="${h?c.y-16:c.y-37}" width="${h?74:32}" height="${h?32:74}" rx="5" fill="none" stroke="var(--red)" stroke-width="2" stroke-dasharray="5 3"/>`:'')+`<rect x="${h?c.x-34:c.x-11}" y="${h?c.y-11:c.y-34}" width="${h?68:22}" height="${h?22:68}" fill="var(--pad)"/><polygon points="${xy(out)}" fill="var(--ink)"/><polygon points="${xy(inn)}" fill="${wc(Vmid)}"/><polygon points="${xy(inn)}" fill="var(--red)" opacity="${(0.45*heat).toFixed(3)}"/>`+lbl(c,cmp||!h?NAME[c.id]:`${NAME[c.id]}: narrow pipe`,`flow ↔ ${sI(c.I)}`));
+}
+function along(pts,s){for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(s<=d){const t=s/d;return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}s-=d}return pts[pts.length-1]}
+const plen=pts=>pts.slice(1).reduce((a,p,i)=>a+Math.hypot(p[0]-pts[i][0],p[1]-pts[i][1]),0);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+const speed=I=>Math.max(-450,Math.min(450,M.k*I));
+function dots2D(dt){
+  const sp=22,el=S.flow==='elec',r=cmp?4.6:3.6;let h='',w='';
+  M.pieces.forEach((p,i)=>{if(!reduce.matches)ph2[i]=(((ph2[i]||0)+speed(p.I)*dt)%sp+sp)%sp;
+    const L=plen(p.pts);for(let s=ph2[i]||0;s<L;s+=sp){const q=along(p.pts,el?L-s:s),X=q[0].toFixed(1),Y=q[1].toFixed(1);
+      h+=`<circle cx="${X}" cy="${Y}" r="${r}" fill="${el?'var(--blue)':'var(--charge)'}" stroke="var(--ink)" stroke-width="1.3"/>`;w+=`<circle cx="${X}" cy="${Y}" r="${r-.8}" fill="#fff" opacity=".95"/>`}});
+  $('gd').innerHTML=h;$('wd').innerHTML=w;
+  $('imp')?.setAttribute('transform',`rotate(${angP.toFixed(1)} 60 170)`);
+  $('wheel')?.setAttribute('transform',`rotate(${angW.toFixed(1)} 540 170)`);
+}
+function spin(dt){if(reduce.matches)return;const b=M.comps.find(c=>c.t==='B'),l=M.comps.find(c=>c.t==='L');
+  angP=(angP+speed(b?b.I:0)*dt*3)%360;if(l)angW=(angW+speed(l.I)*dt*2)%360}
+new ResizeObserver(()=>{const w=$('svg').clientWidth;if(!w)return;const c=w<430;if(c!==cmp){cmp=c;if(S.dim==='2d')draw2D()}}).observe($('svg'));
+
+/* ================= 3D lab bench (loaded on demand) ================= */
+let T=null,ok3=false,loading3=false;
+let D={labs:{},pos:{},curves:[],wires:[],water:[],comps:{},pick:[]};
+let world,BOARD=null,ren,scene,cam,ctl,qMesh,bMesh,needBuild=true,levTh=null,levL=1.5;
+const KEEP=new Set(),MAT={};
+let SPH,GLOW,CELL,POSTG,tmpM,col3,P3;
+const HH=()=>S.view==='water'?.3:.11;   // height of pipe or wire centres above the board
+const W=(x,y,h)=>new T.Vector3((x-300)/40,h===undefined?HH():h,(y-170)/40);
+function ensure3D(){
+  if(ok3||loading3)return;loading3=true;
+  const base='https://cdn.jsdelivr.net/npm/three@0.147.0/',files=['build/three.min.js','examples/js/controls/TrackballControls.js','examples/js/environments/RoomEnvironment.js'];
+  let i=0;
+  const fail=()=>{$('load3').textContent='The 3D lab bench could not load. It needs WebGL and an internet connection. The 2D diagrams still work.';loading3=false};
+  const next=()=>{if(i===files.length){T=window.THREE;ok3=!!(T&&T.TrackballControls);if(ok3){try{init3D();needBuild=true}catch(e){ok3=false;fail()}}else fail();return}
+    $('load3').textContent=`Loading the 3D lab bench… (${i+1} of ${files.length})`;
+    const s=document.createElement('script');s.src=base+files[i++];s.onload=next;s.onerror=fail;document.body.appendChild(s)};
+  next();
+}
+const keep=x=>(KEEP.add(x),x);
+const std=o=>new T.MeshStandardMaterial(Object.assign({envMapIntensity:.16},o));
+const phys=o=>new T.MeshPhysicalMaterial(Object.assign({envMapIntensity:.2},o));
+const hsh=(i,j)=>{let h=Math.imul(i,374761393)+Math.imul(j,668265263)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+const vn=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),u=x-xi,v=y-yi,a=u*u*(3-2*u),b=v*v*(3-2*v);return(hsh(xi,yi)*(1-a)+hsh(xi+1,yi)*a)*(1-b)+(hsh(xi,yi+1)*(1-a)+hsh(xi+1,yi+1)*a)*b};
+function canvasTex(w,h,draw,srgb=true){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);if(srgb)t.encoding=T.sRGBEncoding;t.anisotropy=8;return t}
+function woodTex(){return canvasTex(1024,640,(g,w,h)=>{const im=g.createImageData(w,h),d=im.data;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const warp=vn(x/460,y/170)*1.3+vn(x/80,y/34)*.22,ring=.5+.5*Math.sin((y/h*10+warp)*6.283),fibre=vn(x/110,y/1.5),fine=vn(x/3,y/1.1);
+    const k=clamp01(.26*ring+.46*fibre+.28*fine),i=(y*w+x)*4;d[i]=212-k*84;d[i+1]=166-k*80;d[i+2]=108-k*66;d[i+3]=255}
+  g.putImageData(im,0,0)})}
+function benchTex(){const t=canvasTex(512,512,(g,w,h)=>{const im=g.createImageData(w,h),d=im.data;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const n=hsh(x,y),v=24+(n>.93?34:n*10),i=(y*w+x)*4;d[i]=v;d[i+1]=v+1;d[i+2]=v+3;d[i+3]=255}
+  g.putImageData(im,0,0)});t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(10,10);return t}
+function glowTex(){return canvasTex(128,128,g=>{const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba(255,255,255,.55)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,128,128)},false)}
+function cellTex(){return canvasTex(256,512,(g,w,h)=>{   // top of the canvas is the + end of the cell
+  let gr=g.createLinearGradient(0,0,0,h*.3);gr.addColorStop(0,'#e0a25c');gr.addColorStop(1,'#b96f31');g.fillStyle=gr;g.fillRect(0,0,w,h*.3);
+  g.fillStyle='#16181b';g.fillRect(0,h*.3,w,h*.7);g.fillStyle='#d8b25a';g.fillRect(0,h*.3,w,5);g.fillRect(0,h*.9,w,3);
+  g.fillStyle='#8f969d';g.fillRect(0,h*.93,w,h*.07);
+  g.textAlign='center';g.textBaseline='middle';g.font='bold 64px sans-serif';
+  for(let i=0;i<4;i++){g.fillStyle='#3a1e08';g.fillText('+',w*(i+.5)/4,h*.15);g.fillStyle='#c9ced3';g.fillText('−',w*(i+.5)/4,h*.8)}
+  g.fillStyle='#e9ecef';g.fillRect(0,h*.5,w,10);g.fillRect(0,h*.55,w,3)})}
+function rbox(w,h,d,r,bev=.025){   // box with rounded corners and a small bevel, sitting on y = 0
+  const s=new T.Shape(),x=-w/2,y=-d/2;s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+d-r);s.quadraticCurveTo(x+w,y+d,x+w-r,y+d);s.lineTo(x+r,y+d);s.quadraticCurveTo(x,y+d,x,y+d-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);
+  const g=new T.ExtrudeGeometry(s,{depth:h-2*bev,bevelEnabled:true,bevelThickness:bev,bevelSize:bev,bevelSegments:3,curveSegments:8});g.rotateX(-Math.PI/2);g.translate(0,bev,0);return g}
+
+function init3D(){
+  const stage=$('stage');
+  tmpM=new T.Matrix4();col3=new T.Color();P3=new T.Vector3();
+  ren=new T.WebGLRenderer({antialias:true});
+  ren.setPixelRatio(Math.min(devicePixelRatio,2));
+  ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=.92;
+  ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+  stage.prepend(ren.domElement);$('load3').remove();
+  scene=new T.Scene();
+  scene.background=canvasTex(4,256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#3b424a');gr.addColorStop(.55,'#23272c');gr.addColorStop(1,'#15171a');g.fillStyle=gr;g.fillRect(0,0,w,h)});
+  scene.fog=new T.Fog(0x202428,30,70);
+  cam=new T.PerspectiveCamera(36,1,0.1,200);
+  world=new T.Group();scene.add(world);scene.add(cam);
+  ctl=new T.TrackballControls(cam,ren.domElement);Object.assign(ctl,{rotateSpeed:3.2,zoomSpeed:1.1,panSpeed:.8,staticMoving:false,dynamicDampingFactor:.14,minDistance:4,maxDistance:34,keys:[]});
+  const head=new T.DirectionalLight(0xffffff,.55);head.position.set(1.5,2,0);cam.add(head);   // headlight: parts stay lit when seen from below
+  if(T.RoomEnvironment){const pm=new T.PMREMGenerator(ren);scene.environment=pm.fromScene(new T.RoomEnvironment(),0.04).texture}
+  scene.add(new T.HemisphereLight(0xffffff,0x30363c,0.42));
+  const sun=new T.DirectionalLight(0xfff2e0,1.45);sun.position.set(7,15,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+  Object.assign(sun.shadow.camera,{left:-12,right:12,top:9,bottom:-9,near:1,far:44});sun.shadow.bias=-0.0005;sun.shadow.normalBias=.02;sun.shadow.radius=4;scene.add(sun);
+  const fill=new T.DirectionalLight(0xbfd4ff,.22);fill.position.set(-9,6,-6);scene.add(fill);
+  const bench=new T.Mesh(new T.PlaneGeometry(160,160),std({map:benchTex(),roughness:.5,envMapIntensity:.35}));bench.rotation.x=-Math.PI/2;bench.position.y=-.4;bench.receiveShadow=true;
+  const wood=woodTex();wood.wrapS=wood.wrapT=T.RepeatWrapping;wood.repeat.set(1/17.6,1/11.2);wood.offset.set(.5,.5);
+  const brd=new T.Mesh(rbox(17.6,.4,11.2,.3,.05),std({map:wood,bumpMap:wood,bumpScale:.012,roughness:.6,envMapIntensity:.12}));brd.position.y=-.4;brd.receiveShadow=true;brd.castShadow=true;world.add(brd);BOARD=brd;brd.visible=S.board;
+  SPH=keep(new T.SphereGeometry(1,24,16));
+  MAT.copper=keep(std({color:0xc8824c,metalness:1,roughness:.26,envMapIntensity:1}));
+  MAT.enamel=keep(phys({color:0xb4542a,metalness:.85,roughness:.32,clearcoat:1,clearcoatRoughness:.12,envMapIntensity:1}));
+  MAT.steel=keep(std({color:0xcfd4d9,metalness:1,roughness:.28,envMapIntensity:1}));
+  MAT.alu=keep(std({color:0xaeb4ba,metalness:1,roughness:.5,envMapIntensity:.7}));
+  MAT.brass=keep(std({color:0xcfa24a,metalness:1,roughness:.3,envMapIntensity:1}));
+  MAT.bake=keep(std({color:0x141210,roughness:.82,envMapIntensity:.1}));
+  MAT.black=keep(std({color:0x17181a,roughness:.6}));
+  MAT.ferrite=keep(std({color:0x2d2e32,roughness:.78,metalness:.15}));
+  MAT.porc=keep(phys({color:0xe9e5db,roughness:.25,clearcoat:1,clearcoatRoughness:.08,envMapIntensity:.3}));
+  MAT.redp=keep(phys({color:0xc4261c,roughness:.32,clearcoat:.8,clearcoatRoughness:.15,envMapIntensity:.4}));
+  MAT.glass=keep(phys({color:0xffffff,transparent:true,opacity:.08,roughness:.02,depthWrite:false,side:T.DoubleSide,envMapIntensity:1.2}));
+  GLOW=keep(glowTex());CELL=keep(cellTex());
+  MAT.cell=keep(phys({map:CELL,roughness:.32,metalness:.3,clearcoat:.6,clearcoatRoughness:.2,envMapIntensity:.6}));
+  POSTG=[keep(new T.CylinderGeometry(.07,.085,.3,18)),keep(new T.CylinderGeometry(.115,.115,.08,6)),keep(new T.CylinderGeometry(.09,.09,.05,18))];
+  qMesh=new T.InstancedMesh(SPH,std({color:0xffc400,emissive:0xff9d00,emissiveIntensity:.6,roughness:.35}),900);
+  bMesh=new T.InstancedMesh(SPH,std({color:0xffffff,roughness:.2,emissive:0xffffff,emissiveIntensity:.3,transparent:true,opacity:.95}),900);
+  for(const m of[qMesh,bMesh]){m.frustumCulled=false;m.count=0;world.add(m)}bMesh.renderOrder=5;
+  new ResizeObserver(size).observe(stage);size();resetView();
+  const ray=new T.Raycaster(),v2=new T.Vector2();let down=null;
+  const hit=e=>{const r=ren.domElement.getBoundingClientRect();v2.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(v2,cam);const h=ray.intersectObjects(D.pick,true)[0];let o=h?.object;while(o&&!o.userData.id)o=o.parent;return o?.userData.id};
+  ren.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];stage.style.cursor='grabbing'});
+  ren.domElement.addEventListener('pointerup',e=>{stage.style.cursor='';if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6){const id=hit(e);if(id)pick(id)}down=null});
+  let lh=0;ren.domElement.addEventListener('pointermove',e=>{if(down||performance.now()-lh<60)return;lh=performance.now();stage.style.cursor=hit(e)?'pointer':''});
+}
+const aspect=()=>ren.domElement.clientWidth/Math.max(1,ren.domElement.clientHeight)||1.6;
+function resetView(){if(!ok3)return;const k=Math.min(2.4,Math.max(1,1.62/aspect()));world.rotation.set(0,0,0);cam.up.set(0,1,0);cam.position.set(0,10.2*k,11.6*k);ctl.target.set(0,0,.5);ctl.update()}
+function topView(){if(!ok3)return;const k=Math.min(2.4,Math.max(1,1.62/aspect()));world.rotation.set(0,0,0);cam.up.set(0,0,-1);cam.position.set(0,16.5*k,0);ctl.target.set(0,0,0);ctl.update()}
+function size(){const s=$('stage'),w=s.clientWidth,h=s.clientHeight;if(!w||!h)return;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();ctl.handleResize()}
+
+function pathCurve(pts,h,rad=0.3){
+  const v=pts.map(p=>W(p[0],p[1],h)),cp=new T.CurvePath();let cur=v[0].clone();
+  for(let i=1;i<v.length;i++){const a=v[i-1],b=v[i];
+    if(i<v.length-1){const c=v[i+1],d1=b.clone().sub(a),d2=c.clone().sub(b),r=Math.min(rad,d1.length()/2,d2.length()/2);
+      const p1=b.clone().sub(d1.normalize().multiplyScalar(r)),p2=b.clone().add(d2.normalize().multiplyScalar(r));
+      if(cur.distanceTo(p1)>1e-4)cp.add(new T.LineCurve3(cur.clone(),p1));cp.add(new T.QuadraticBezierCurve3(p1,b.clone(),p2));cur=p2}
+    else cp.add(new T.LineCurve3(cur.clone(),b.clone()))}
+  return cp}
+const mesh=(g,m,cast=true)=>{const o=new T.Mesh(g,m);o.castShadow=cast;o.receiveShadow=true;return o};
+const at=(o,x,y,z)=>(o.position.set(x,y,z),o);
+const sprite=color=>new T.Sprite(new T.SpriteMaterial({map:GLOW,color,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false}));
+const V3=(x,y,z)=>new T.Vector3(x,y,z);
+const lead=(pts,r,m)=>mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>V3(...p))),16,r,8,false),m);
+const waterMat=(op=.9)=>std({color:0x4aa0e8,transparent:true,opacity:op,roughness:.2,depthWrite:false,envMapIntensity:.22});
+const BANDS=['#111','#7b3f00','#d01818','#f07c00','#f2d40c','#1c9a2c','#1f4fd8','#7f2fbf','#8a8a8a','#f4f4f4'];
+function bandTex(ohms){
+  let e=Math.floor(Math.log10(ohms))-1,d=Math.round(ohms/10**e);if(d>=100){d=Math.round(d/10);e++}
+  const cols=[BANDS[Math.floor(d/10)],BANDS[d%10],e>=0?BANDS[e]:e===-1?'#c9a227':'#c0c0c0','#c9a227'];
+  return canvasTex(8,256,g=>{g.fillStyle='#d6bf97';g.fillRect(0,0,8,256);[[.27,cols[0]],[.38,cols[1]],[.49,cols[2]],[.71,cols[3]]].forEach(([y,cl])=>{g.fillStyle=cl;g.fillRect(0,y*256-10,8,20)})})}
+function addPost(G,p){[[0,.15],[1,.22],[2,.325]].forEach(([i,y])=>G.add(at(mesh(POSTG[i],MAT.brass),p.x,y,p.z)))}
+function orient(g,c){g.position.copy(W(c.x,c.y,0));if(c.o==='v')g.rotation.y=-Math.PI/2}
+
+function build(){
+  if(D.G){D.G.removeFromParent();D.G.traverse(o=>{if(o.geometry&&!KEEP.has(o.geometry))o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>{if(m&&!KEEP.has(m)){if(m.map&&!KEEP.has(m.map))m.map.dispose();m.dispose()}})})}
+  for(const k in D.labs)D.labs[k].el.remove();
+  M=model();
+  const G=new T.Group();world.add(G);
+  const keepPh=D.phases&&D.phases.length===M.pieces.length?D.phases:M.pieces.map(()=>0);
+  D={G,labs:{},pos:{},curves:[],wires:[],water:[],comps:{},pick:[],phases:keepPh};
+  const water=S.view==='water',h=HH(),key=q=>q[0]+','+q[1],cnt={},done=new Set();
+  const endsOf=p=>[p.pts[0],p.pts[p.pts.length-1]];
+  M.pieces.forEach(p=>endsOf(p).forEach(q=>cnt[key(q)]=(cnt[key(q)]||0)+1));
+  const inside=q=>M.comps.some(c=>(c.t==='B'&&q[0]===60&&Math.abs(q[1]-170)<=10)||(c.t==='C'&&q[0]===540&&Math.abs(q[1]-170)<=8));
+  M.pieces.forEach(p=>{const cv=pathCurve(p.pts,h,water?.42:.3),L=cv.getLength(),seg=Math.max(16,Math.ceil(L*14));D.curves.push({cv,L});
+    if(!water){const m=std({color:0x222222,roughness:.45,envMapIntensity:.2});G.add(mesh(new T.TubeGeometry(cv,seg,.055,12,false),m));D.wires.push(m)}
+    else{G.add(mesh(new T.TubeGeometry(cv,seg,.26,20,false),MAT.glass,false));const m=waterMat(),wm=mesh(new T.TubeGeometry(cv,seg,.2,16,false),m,false);wm.renderOrder=2;G.add(wm);D.water.push(m)}
+    endsOf(p).forEach(q=>{const k=key(q);if(done.has(k))return;done.add(k);
+      if(!water){if(!inside(q))addPost(G,W(q[0],q[1],0))}
+      else if(cnt[k]>=3){const s=mesh(SPH,MAT.brass);s.scale.setScalar(.31);s.position.copy(W(q[0],q[1],h));G.add(s)}})
+  });
+  for(const c of M.comps){
+    const g=new T.Group();g.userData.id=c.id;D.pick.push(g);G.add(g);const R={};D.comps[c.id]=R;
+    const ay=(water?WATER:PART)[c.t](c,g,R);
+    const cp=D.pos[c.id];
+    const el=document.createElement('div');el.className='lab';el.addEventListener('click',()=>pick(c.id));$('labels').appendChild(el);
+    D.labs[c.id]={el,anchor:V3(cp.x,ay,cp.z)};
+  }
+  const ring=new T.Mesh(new T.RingGeometry(1.08,1.2,64),new T.MeshBasicMaterial({color:0xff4a3d,transparent:true,opacity:.85,depthWrite:false}));ring.rotation.x=-Math.PI/2;ring.position.y=.012;ring.visible=false;G.add(ring);D.ring=ring;
+  needBuild=false;drawStatic();
+}
+/* Real parts. Each builder fills group g, stores what animates in R, and returns the label height. */
+const PART={
+ R(c,g,R){orient(g,c);D.pos[c.id]=W(c.x,c.y,0);
+  if(bulbs()){
+    g.add(mesh(rbox(1.9,.1,.9,.1),MAT.bake));
+    g.add(at(mesh(new T.CylinderGeometry(.27,.32,.3,36),MAT.porc),0,.25,0),at(mesh(new T.CylinderGeometry(.2,.2,.24,36),MAT.brass),0,.5,0));
+    [-1,1].forEach(sg=>g.add(at(mesh(new T.BoxGeometry(.52,.03,.12),MAT.brass),sg*.5,.315,0)));
+    const pp=[];for(let i=0;i<=28;i++){const a=.7+(Math.PI-.7)*i/28;pp.push(new T.Vector2(Math.max(.001,.4*Math.sin(a)*(1-.35*Math.cos(a))),.55-.5*Math.cos(a)))}
+    const gmat=phys({color:0xfff6e0,transparent:true,opacity:.24,roughness:.03,emissive:0xffb347,emissiveIntensity:0,depthWrite:false,envMapIntensity:1.6});
+    const glass=new T.Mesh(new T.LatheGeometry(pp,40),gmat);glass.position.y=.45;glass.renderOrder=3;g.add(glass);
+    const fmat=std({color:0x553322,emissive:0xffa040,emissiveIntensity:0});
+    const fil=new T.Mesh(new T.TorusGeometry(.09,.013,6,28,Math.PI*1.5),fmat);fil.position.y=1.15;fil.rotation.z=-Math.PI/4;g.add(fil);
+    [-.064,.064].forEach(x=>g.add(at(new T.Mesh(new T.CylinderGeometry(.008,.008,.48,6),MAT.steel),x,.85,0)));
+    g.add(at(new T.Mesh(new T.CylinderGeometry(.03,.07,.3,12),MAT.glass),0,.75,0));
+    const pl=new T.PointLight(0xffb060,0,7,2);pl.position.y=1.15;g.add(pl);
+    const gs=sprite(0xffb050);gs.position.y=1.15;g.add(gs);Object.assign(R,{gmat,fmat,pl,gs});return 1.95}
+  g.add(mesh(rbox(1.9,.1,.62,.1),MAT.bake));
+  const prof=[];for(let i=0;i<=40;i++){const y=-.45+.9*i/40,a=Math.abs(y),r=a<.2?.15:a<.3?.15+.03*(a-.2)/.1:a<.4?.18:.18-.11*(a-.4)/.05;prof.push(new T.Vector2(Math.max(.06,r)*1.25,y))}
+  const bm=phys({map:bandTex(c.R),roughness:.4,clearcoat:.8,clearcoatRoughness:.2,envMapIntensity:.4,emissive:0xff3a00,emissiveIntensity:0});
+  const body=mesh(new T.LatheGeometry(prof,32),bm);body.rotation.z=Math.PI/2;body.position.y=.4;g.add(body);
+  [-1,1].forEach(sg=>g.add(lead([[sg*.42,.4,0],[sg*.6,.4,0],[sg*.72,.38,0],[sg*.75,.31,0]],.024,MAT.steel)));
+  const gs=sprite(0xff5a1a);gs.position.y=.45;g.add(gs);Object.assign(R,{bm,gs});return .95},
+ B(c,g,R){g.position.copy(W(60,170,0));g.rotation.y=-Math.PI/2;D.pos.bat=W(60,170,0);   // local −x is the + end
+  g.add(mesh(rbox(2.4,.14,1.05,.12),MAT.bake));
+  [-.3,.3].forEach(z=>g.add(at(mesh(new T.BoxGeometry(1.5,.12,.06),MAT.black),0,.2,z)));
+  [-1.05,1.05].forEach(x=>g.add(at(mesh(new T.BoxGeometry(.05,.78,.56),MAT.steel),x,.53,0)));
+  const cell=mesh(new T.CylinderGeometry(.42,.42,1.5,56),[MAT.cell,MAT.steel,MAT.steel]);cell.rotation.z=Math.PI/2;cell.position.set(-.08,.6,0);g.add(cell);
+  const nub=mesh(new T.CylinderGeometry(.13,.13,.2,24),MAT.steel);nub.rotation.z=Math.PI/2;nub.position.set(-.92,.6,0);g.add(nub);
+  const sp=[];for(let i=0;i<=80;i++){const t=i/80,a=t*Math.PI*8,r=.22-.08*t;sp.push(V3(.67+.36*t,.6+r*Math.cos(a),r*Math.sin(a)))}
+  g.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3(sp),80,.018,6,false),MAT.steel));return 1.4},
+ C(c,g,R){g.position.copy(W(540,170,0));g.rotation.y=-Math.PI/2;D.pos.C=W(540,170,0);   // local −x plate is the + plate
+  g.add(mesh(rbox(1.15,.1,1.6,.1),MAT.bake));
+  [-.22,.22].forEach(x=>{g.add(at(mesh(new T.BoxGeometry(.05,.9,1.25),MAT.alu),x,.67,0));[-.45,.45].forEach(z=>g.add(at(mesh(new T.CylinderGeometry(.05,.06,.14,12),MAT.black),x,.16,z)));
+    g.add(at(mesh(new T.CylinderGeometry(.05,.05,.07,6),MAT.brass),x+Math.sign(x)*.06,.5,0))});
+  const mk=col=>{const m=new T.InstancedMesh(SPH,std({color:col,emissive:col,emissiveIntensity:.9}),20);m.count=0;g.add(m);return m};
+  R.pos=mk(0xff3b30);R.neg=mk(0x3b82ff);
+  const fm=new T.MeshBasicMaterial({color:0xffe066,transparent:true,opacity:0,depthWrite:false});R.fm=fm;
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){const y=.42+i*.25,z=-.4+j*.4,l=new T.Mesh(new T.CylinderGeometry(.01,.01,.36,6),fm);l.rotation.z=Math.PI/2;l.position.set(0,y,z);g.add(l);
+    const a=new T.Mesh(new T.ConeGeometry(.035,.1,10),fm);a.rotation.z=-Math.PI/2;a.position.set(.03,y,z);g.add(a)}
+  return 1.5},
+ L(c,g,R){g.position.copy(W(540,170,0));g.rotation.y=-Math.PI/2;D.pos.L=W(540,170,0);
+  g.add(mesh(rbox(1.9,.1,.95,.1),MAT.bake));
+  const core=mesh(new T.CylinderGeometry(.17,.17,1.42,32),MAT.ferrite);core.rotation.z=Math.PI/2;core.position.y=.5;g.add(core);
+  [-1,1].forEach(sg=>{const f=mesh(new T.CylinderGeometry(.42,.42,.06,48),MAT.black);f.rotation.z=Math.PI/2;f.position.set(sg*.62,.5,0);g.add(f);
+    g.add(lead([[sg*.56,.76,0],[sg*.67,.74,0],[sg*.745,.58,0],[sg*.75,.31,0]],.03,MAT.enamel))});
+  const pts=[],N=560,turns=14;for(let i=0;i<=N;i++){const t=i/N,a=t*turns*Math.PI*2;pts.push(V3(-.56+1.12*t,.5+.26*Math.cos(a),.26*Math.sin(a)))}
+  g.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),N,.034,8,false),MAT.enamel));
+  const fm=new T.MeshBasicMaterial({color:0x4d9dff,transparent:true,opacity:0,depthWrite:false});R.fm=fm;
+  for(let k=0;k<4;k++)for(const s of[1,1.45]){const l=new T.Mesh(new T.TorusGeometry(1,.012,6,80),fm);l.scale.set(1.05*s,.55*s,1);l.rotation.x=k*Math.PI/4;l.position.y=.5;g.add(l)}
+  const axis=new T.Mesh(new T.CylinderGeometry(.015,.015,2.3,8),fm);axis.rotation.z=Math.PI/2;axis.position.y=.5;g.add(axis);return 1.55},
+ S(c,g,R){D.pos.S=W(140,55,0);
+  const base=mesh(rbox(2.15,.14,1.55,.15),MAT.porc);base.position.copy(W(140,57,0));g.add(base);
+  [[110,40],[130,75],[170,40]].forEach(q=>[-.055,.055].forEach(dz=>{const j=mesh(new T.BoxGeometry(.2,.34,.025),MAT.brass);j.position.copy(W(q[0],q[1],.31));j.position.z+=dz;g.add(j)}));
+  const lv=new T.Group();lv.position.copy(W(170,40,.42));const blade=mesh(new T.BoxGeometry(1,.14,.045),MAT.copper);blade.position.x=.5;lv.add(blade);
+  const hdl=mesh(new T.CylinderGeometry(.07,.085,.46,20),MAT.bake);hdl.position.set(1,.3,0);lv.add(hdl);const knob=mesh(SPH,MAT.redp);knob.scale.setScalar(.11);knob.position.set(1,.56,0);lv.add(knob);
+  g.add(lv);Object.assign(R,{lv,blade,hdl,knob});return 1.15}
+};
+/* The same circuit as plumbing. */
+const WATER={
+ R(c,g,R){orient(g,c);D.pos[c.id]=W(c.x,c.y,0);const H=.3;
+  const rn=Math.max(.05,Math.min(.2,.2*Math.sqrt(4/c.Rd))),prof=k=>{const pts=[];for(let i=0;i<=40;i++){const s=-0.78+1.56*i/40,a=Math.abs(s),r=a>.48?.2:a<.26?rn:rn+(.2-rn)*(a-.26)/.22;pts.push(new T.Vector2(r+k,s))}return pts};
+  const gl=mesh(new T.LatheGeometry(prof(.06),40),MAT.glass,false);gl.rotation.z=Math.PI/2;gl.position.y=H;g.add(gl);
+  const wmat=std({color:0x4aa0e8,transparent:true,opacity:.85,roughness:.12,emissive:0xff3000,emissiveIntensity:0,depthWrite:false});
+  const wl=mesh(new T.LatheGeometry(prof(0),40),wmat,false);wl.rotation.z=Math.PI/2;wl.position.y=H;wl.renderOrder=2;g.add(wl);R.wmat=wmat;
+  R.ends=[W(c.x+(c.o==='h'?-30:0),c.y+(c.o==='v'?-30:0)),W(c.x+(c.o==='h'?30:0),c.y+(c.o==='v'?30:0))];
+  [-0.78,0.78].forEach(x=>{const f=mesh(new T.CylinderGeometry(.32,.32,.12,28),MAT.brass);f.rotation.z=Math.PI/2;f.position.set(x,H,0);g.add(f)});return 1},
+ B(c,g,R){g.position.copy(W(60,170,0));g.rotation.y=-Math.PI/2;D.pos.bat=W(60,170,0);
+  g.add(at(mesh(new T.CylinderGeometry(.7,.74,.52,48,1,true),MAT.steel),0,.3,0),at(mesh(new T.CylinderGeometry(.74,.74,.06,48),MAT.black),0,.03,0));
+  const top=new T.Mesh(new T.CylinderGeometry(.7,.7,.04,48),MAT.glass);top.position.y=.57;top.renderOrder=3;g.add(top);
+  const inner=new T.Mesh(new T.CylinderGeometry(.67,.67,.44,48),waterMat(.45));inner.position.y=.3;inner.renderOrder=2;g.add(inner);
+  const imp=new T.Group();imp.position.y=.32;for(let i=0;i<6;i++){const b=mesh(new T.BoxGeometry(.5,.26,.05),MAT.redp);b.position.x=.29;const hgrp=new T.Group();hgrp.rotation.y=i*Math.PI/3;hgrp.add(b);imp.add(hgrp)}
+  imp.add(mesh(new T.CylinderGeometry(.1,.1,.34,16),MAT.steel));g.add(imp);R.imp=imp;
+  g.add(at(mesh(new T.CylinderGeometry(.24,.24,.4,28),MAT.bake),0,.8,0),at(mesh(new T.CylinderGeometry(.26,.26,.05,28),MAT.steel),0,1.02,0));return 1.5},
+ C(c,g,R){g.position.copy(W(540,170,0));g.rotation.y=-Math.PI/2;D.pos.C=W(540,170,0);
+  const ch=new T.Mesh(new T.CylinderGeometry(.58,.58,1.0,48,1,true),MAT.glass);ch.rotation.z=Math.PI/2;ch.position.y=.62;g.add(ch);
+  [-.5,.5].forEach(x=>{const r=mesh(new T.CylinderGeometry(.62,.62,.08,48),MAT.brass);r.rotation.z=Math.PI/2;r.position.set(x,.62,0);g.add(r)});
+  const wmat=waterMat(.45),wi=new T.Mesh(new T.CylinderGeometry(.54,.54,.96,48),wmat);wi.rotation.z=Math.PI/2;wi.position.y=.62;wi.renderOrder=2;g.add(wi);
+  const mem=mesh(new T.SphereGeometry(.55,40,16,0,Math.PI*2,0,Math.PI/2),phys({color:0xc8241a,roughness:.5,clearcoat:.4,side:T.DoubleSide}));mem.rotation.z=-Math.PI/2;mem.position.y=.62;g.add(mem);
+  const rim=mesh(new T.TorusGeometry(.56,.04,8,48),MAT.black);rim.rotation.y=Math.PI/2;rim.position.y=.62;g.add(rim);R.mem=mem;R.wmat=wmat;return 1.55},
+ L(c,g,R){g.position.copy(W(540,170,0));g.rotation.y=-Math.PI/2;D.pos.L=W(540,170,0);
+  const ch=new T.Mesh(new T.CylinderGeometry(.66,.66,.5,56,1,true),MAT.glass);ch.rotation.x=Math.PI/2;ch.position.y=.66;g.add(ch);
+  const wmat=waterMat(.45),wi=new T.Mesh(new T.CylinderGeometry(.62,.62,.46,56),wmat);wi.rotation.x=Math.PI/2;wi.position.y=.66;wi.renderOrder=2;g.add(wi);
+  [-.25,.25].forEach(z=>g.add(at(mesh(new T.TorusGeometry(.66,.05,10,56),MAT.brass),0,.66,z)));
+  const wh=new T.Group();wh.position.y=.66;wh.add(mesh(new T.TorusGeometry(.5,.07,10,56),MAT.steel));
+  for(let i=0;i<8;i++){const a=i*Math.PI/4,p=mesh(new T.BoxGeometry(.07,.36,.38),MAT.redp);p.position.set(Math.cos(a)*.3,Math.sin(a)*.3,0);p.rotation.z=a-Math.PI/2;wh.add(p)}
+  const fly=mesh(new T.CylinderGeometry(.62,.62,.16,56),MAT.steel);fly.rotation.x=Math.PI/2;fly.position.z=.44;wh.add(fly);
+  for(let i=0;i<4;i++){const s=mesh(new T.BoxGeometry(1.1,.1,.04),MAT.black);s.rotation.z=i*Math.PI/4;s.position.z=.53;wh.add(s)}
+  const ax=mesh(new T.CylinderGeometry(.07,.07,1.2,16),MAT.steel);ax.rotation.x=Math.PI/2;wh.add(ax);g.add(wh);R.wh=wh;R.wmat=wmat;
+  [-.66,.66].forEach(z=>g.add(at(mesh(new T.BoxGeometry(.18,.7,.08),MAT.bake),0,.35,z)));return 1.7},
+ S(c,g,R){D.pos.S=W(140,55,0);const H=.3;
+  [[170,40,.32],[110,40,.3],[130,75,.3]].forEach(q=>{const f=mesh(SPH,MAT.brass);f.scale.setScalar(q[2]);f.position.copy(W(q[0],q[1],H));g.add(f)});
+  const to=S.sw==='charge'?[110,40]:[130,75],cv=pathCurve([[170,40],to],H);g.add(mesh(new T.TubeGeometry(cv,12,.26,20,false),MAT.glass,false));
+  const wm=waterMat(.6),wt=new T.Mesh(new T.TubeGeometry(cv,12,.2,16,false),wm);wt.renderOrder=2;g.add(wt);R.wm=wm;
+  g.add(at(mesh(new T.CylinderGeometry(.05,.05,.4,12),MAT.steel),W(170,40).x,.75,W(170,40).z));
+  const hd=mesh(new T.BoxGeometry(.9,.09,.16),MAT.redp);hd.position.set(.35,0,0);const hg=new T.Group();hg.position.copy(W(170,40,.95));hg.add(hd);g.add(hg);R.hg=hg;return 1.3}
+};
+function labelText(c){
+  const w=S.view==='water';
+  if(c.t==='R'){if(w)return`<b>${NAME[c.id]}: narrow pipe</b><span>flow ↔ ${sI(c.I)}</span>`;
+    return bulbs()?`<b>Bulb ${NAME[c.id]}, ${c.Rd} Ω</b><span>${sP(c.P)} at ${sI(c.I)}</span>`:`<b>${NAME[c.id]} = ${c.Rd} ${c.unit}</b><span>${sI(c.I)}, ${sig(c.V)} V</span>`}
+  if(c.t==='B')return w?`<b>Pump</b><span>pressure rise ↔ ${sig(S.eps)} V</span>`:`<b>Battery, ε = ${sig(S.eps)} V</b><span>${TR()?sI(c.I):'terminal '+sig(M.Vt)+' V'}</span>`;
+  if(c.t==='C')return w?`<b>Rubber membrane</b><span>stretch ↔ Q ${sig(c.Q*1000)} mC</span>`:`<b>Capacitor, ${S.C} μF</b><span>${sig(c.V)} V, Q ${sig(c.Q*1000)} mC</span>`;
+  if(c.t==='L')return w?`<b>Heavy water wheel</b><span>spin ↔ ${sI(c.I)}</span>`:`<b>Inductor, ${S.L} H</b><span>back EMF ${sig(c.V)} V, ${sI(c.I)}</span>`;
+  return w?`<b>Valve: ${valveName()}</b><span>click to turn</span>`:`<b>Switch: ${swName()}</b><span>click to flip</span>`;
+}
+function wireCol(V){if(!S.pot)return col3.set(V>=S.eps*.5-1e-9?0xb3261e:0x1d1d1f);const f=clamp01(V/S.eps);return col3.setHSL(((220+140*f)%360)/360,.92,.42)}
+function waterCol(V){if(!S.pot)return col3.set(0x4aa0e8);const f=clamp01(V/S.eps);return col3.setHSL(208/360,.92,.56-.36*f)}
+function dyn3(dt){
+  const water=S.view==='water',sp=water?.6:.5,el=S.flow==='elec';
+  M.pieces.forEach((p,i)=>{if(water)D.water[i]?.color.copy(waterCol(p.V));else D.wires[i]?.color.copy(wireCol(p.V))});
+  const im=water?bMesh:qMesh;qMesh.visible=!water;bMesh.visible=water;let n=0;const r=water?.09:.08;
+  qMesh.material.color.set(el?0x2fb6ff:0xffc400);qMesh.material.emissive.set(el?0x0a78d0:0xff9d00);
+  M.pieces.forEach((p,i)=>{const C=D.curves[i];if(!C)return;
+    if(!reduce.matches)D.phases[i]=((D.phases[i]+speed(p.I)/40*.55*dt)%sp+sp)%sp;
+    for(let s=D.phases[i];s<C.L&&n<900;s+=sp){C.cv.getPointAt(clamp01((el?C.L-s:s)/C.L),P3);tmpM.makeScale(r,r,r);tmpM.setPosition(P3);im.setMatrixAt(n++,tmpM)}});
+  im.count=n;im.instanceMatrix.needsUpdate=true;
+  for(const c of M.comps){const R=D.comps[c.id];if(!R)continue;
+    if(c.t==='R'){const h=glowOf(c.P);
+      if(R.bm){R.bm.emissiveIntensity=h*1.1;R.gs.material.opacity=h*.6;R.gs.scale.setScalar(.5+h*1.5)}
+      if(R.fmat){R.fmat.emissiveIntensity=h<.01?0:.4+h*5;R.gmat.emissiveIntensity=h*.4;R.pl.intensity=h*1.8;R.gs.material.opacity=h*.55;R.gs.scale.setScalar(.6+h*2)}
+      if(R.wmat){let vh=0;M.pieces.forEach(p=>{const ends=[p.pts[0],p.pts[p.pts.length-1]].map(q=>W(q[0],q[1]));if(ends.some(e=>R.ends.some(x=>x.distanceTo(e)<.05)))vh=Math.max(vh,p.V)});R.wmat.color.copy(waterCol(vh-Math.abs(c.V)/2));R.wmat.emissiveIntensity=h*.7}}
+    else if(c.t==='B'&&R.imp)R.imp.rotation.y=-angP*Math.PI/180;
+    else if(c.t==='C'){const f=clamp01(c.V/S.eps);
+      if(R.pos){const k=Math.round(20*f);[[R.pos,-.18],[R.neg,.18]].forEach(([m,x])=>{for(let i=0;i<k;i++){tmpM.makeScale(.042,.042,.042);tmpM.setPosition(x,.36+Math.floor(i/5)*.2,-.48+(i%5)*.24);m.setMatrixAt(i,tmpM)}m.count=k;m.instanceMatrix.needsUpdate=true});R.fm.opacity=.85*f}
+      if(R.mem){R.mem.scale.y=Math.max(.03,f*.85);R.wmat.color.copy(waterCol(c.V/2))}}
+    else if(c.t==='L'){const f=Math.min(1,Math.abs(c.I)/(S.eps/S.RL));if(R.fm)R.fm.opacity=.8*f;if(R.wh){R.wh.rotation.z=-angW*Math.PI/180;R.wmat.color.copy(waterCol(Math.max(0,c.V)/2))}}
+    else if(c.t==='S'){const to=S.sw==='charge'?[110,40]:[130,75],a=W(170,40),b=W(to[0],to[1]),dx=b.x-a.x,dz=b.z-a.z,th=Math.atan2(-dz,dx),L=Math.hypot(dx,dz);
+      if(levTh===null)levTh=th;const k=reduce.matches?1:Math.min(1,dt*9);levTh+=(th-levTh)*k;levL+=(L-levL)*k;
+      if(R.lv){R.lv.rotation.y=levTh;R.blade.scale.x=levL+.12;R.blade.position.x=(levL+.12)/2-.06;R.hdl.position.x=levL;R.knob.position.x=levL}
+      if(R.hg){R.hg.rotation.y=levTh;R.wm.color.copy(waterCol(S.sw==='charge'?S.eps:0))}}
+  }
+  if(D.ring)D.ring.material.opacity=.55+.35*Math.sin(performance.now()/300);
+  const w=ren.domElement.clientWidth,h=ren.domElement.clientHeight;
+  for(const id in D.labs){const L=D.labs[id];if(!S.labels){L.el.style.display='none';continue}P3.copy(L.anchor).applyMatrix4(world.matrixWorld).project(cam);
+    if(P3.z>1){L.el.style.display='none';continue}L.el.style.display='';L.el.style.transform=`translate(${((P3.x+1)/2*w).toFixed(1)}px,${((1-P3.y)/2*h).toFixed(1)}px) translate(-50%,-100%)`}
+}
+
+/* ================= controls ================= */
+let settleT=0,dirty=false;
+const restart=()=>{S.t=0;hist=[];settleT=0;S.stopped=false};
+function buildControls(){
+  $('ctl').innerHTML=SL.filter(s=>SHOW[S.mode].includes(s[0])).map(([k,n,u,mi,ma,st])=>`<label class="sl"><span>${n}</span><output id="o_${k}">${S[k]} ${u}</output><input type="range" id="s_${k}" min="${mi}" max="${ma}" step="${st}" value="${S[k]}"></label>`).join('');
+  SL.forEach(([k,,u])=>{const el=$('s_'+k);if(!el)return;el.addEventListener('input',()=>{S[k]=+el.value;$('o_'+k).textContent=S[k]+' '+u;if(TR()&&k!=='spd')restart();if(['R1','R2','R3','Rk','RL'].includes(k))needBuild=true;drawStatic();drawGraph()})});
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.m===S.mode));
+  document.querySelectorAll('#dseg button').forEach(b=>b.classList.toggle('on',b.dataset.d===S.dim));
+  document.querySelectorAll('#vseg button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
+  $('v2d').hidden=S.dim!=='2d';$('v3d').hidden=S.dim!=='3d';
+  $('rcb').hidden=!TR();$('gwrap').hidden=!TR();$('bulbwrap').hidden=TR();
+  const rl=S.mode==='rl',bl=rl?['Energize','De-energize','Reset current']:['Charge','Discharge','Empty capacitor'];[['bch',0],['bdis',1],['brs',2]].forEach(([id,i])=>$(id).textContent=bl[i]);
+  $('gl1').innerHTML=rl?'Current I (A)':'Capacitor voltage V<sub>C</sub> (V)';$('gl2').innerHTML=rl?'Inductor voltage |V<sub>L</sub>| (V)':'Current |I| (mA)';
+  $('bch').classList.toggle('on',S.sw==='charge');$('bdis').classList.toggle('on',S.sw==='discharge');
+  $('vlab').classList.toggle('on',S.labels);$('vspin').classList.toggle('on',S.spin);$('vboard').classList.toggle('on',S.board);
+  $('pot').checked=S.pot;$('elec').checked=S.flow==='elec';$('bulb').checked=S.load==='bulb';
+  $('cnote').textContent=S.flow==='elec'?'electrons drift against the current arrows':'charges drift with the current';
+  if(S.dim==='3d')ensure3D();
+}
+function setMode(m){S.mode=m;S.sel=TR()?'S':'R1';D.phases=null;ph2=[];S.paused=false;if(TR()){S.sw='charge';S.Vc=0;S.IL=0}restart();levTh=null;buildControls();renderStudy();needBuild=true;drawStatic();drawGraph()}
+function flip(to){S.sw=to||(S.sw==='charge'?'discharge':'charge');S.paused=false;restart();buildControls();if(S.view==='water')needBuild=true;drawStatic();drawGraph()}
+const pick=id=>{if(id==='S'){S.sel='S';flip()}else{S.sel=id;drawStatic()}};
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)});
+$('dseg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.dim=b.dataset.d;buildControls();needBuild=true;drawStatic();drawGraph()}});
+$('vseg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.view=b.dataset.v;levTh=null;buildControls();needBuild=true}});
+$('vlab').addEventListener('click',()=>{S.labels=!S.labels;buildControls()});
+$('vtop').addEventListener('click',topView);
+$('vreset').addEventListener('click',resetView);
+$('vspin').addEventListener('click',()=>{S.spin=!S.spin;buildControls()});
+$('vboard').addEventListener('click',()=>{S.board=!S.board;if(BOARD)BOARD.visible=S.board;buildControls()});
+$('bch').addEventListener('click',()=>flip('charge'));
+$('bdis').addEventListener('click',()=>flip('discharge'));
+$('bpause').addEventListener('click',()=>{S.paused=!S.paused;drawStatic()});
+$('brs').addEventListener('click',()=>{S.Vc=0;S.IL=0;S.paused=false;restart();drawStatic();drawGraph()});
+$('pot').addEventListener('change',e=>{S.pot=e.target.checked;drawStatic()});
+$('elec').addEventListener('change',e=>{S.flow=e.target.checked?'elec':'conv';buildControls();drawStatic()});
+$('bulb').addEventListener('change',e=>{S.load=e.target.checked?'bulb':'res';needBuild=true;drawStatic()});
+$('budget').addEventListener('click',e=>{const d=e.target.closest('[data-id]');if(d)pick(d.dataset.id)});
+for(const id of['svg','wsvg']){
+  $(id).addEventListener('click',e=>{const g=e.target.closest('[data-id]');if(g)pick(g.dataset.id)});
+  $(id).addEventListener('keydown',e=>{const g=e.target.closest('[data-id]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(g.dataset.id)}});
+}
+const reTheme=()=>{drawStatic();drawGraph()};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',reTheme);
+new MutationObserver(reTheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+window.claude?.hot?.snapshot?.(()=>({mode:S.mode,dim:S.dim,eps:S.eps,r:S.r,R1:S.R1,R2:S.R2,R3:S.R3,Rk:S.Rk,C:S.C,RL:S.RL,L:S.L,spd:S.spd,pot:S.pot,view:S.view,load:S.load,flow:S.flow,labels:S.labels}));
+
+/* ---------- time stepping ---------- */
+// A transient counts as settled once the current is within 0.1% of its final value.
+// About 10 s later the clock and graph stop, until the switch or a slider changes something.
+function settled(){
+  if(S.mode==='rc'){const R=S.Rk*1000,I=S.sw==='charge'?(S.eps-S.Vc)/R:-S.Vc/R;return Math.abs(I)<1e-3*S.eps/R}
+  const Im=S.eps/S.RL;return Math.abs((S.sw==='charge'?Im:0)-S.IL)<1e-3*Im}
+function step(dt){
+  const sd=dt*S.spd;let tau,a,b;
+  if(S.mode==='rc'){const R=S.Rk*1000;tau=R*S.C*1e-6;const e=Math.exp(-sd/tau);S.Vc=S.sw==='charge'?S.eps+(S.Vc-S.eps)*e:S.Vc*e;const I=S.sw==='charge'?(S.eps-S.Vc)/R:-S.Vc/R;a=S.Vc/S.eps;b=Math.abs(I)/(S.eps/R)}
+  else{const R=S.RL,Im=S.eps/R;tau=S.L/R;const e=Math.exp(-sd/tau);S.IL=S.sw==='charge'?Im+(S.IL-Im)*e:S.IL*e;const VL=S.sw==='charge'?S.eps-S.IL*R:-S.IL*R;a=S.IL/Im;b=Math.abs(VL)/S.eps}
+  S.t+=sd;
+  if(S.t<=12*tau&&(!hist.length||S.t-hist[hist.length-1].t>tau/200))hist.push({t:S.t,a,b});
+}
+let last=performance.now(),acc=0;
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;let adt=dt;
+  if(TR()){
+    const st=settled();
+    if(!st){settleT=0;if(S.stopped){S.stopped=false;dirty=true}}
+    if(S.paused)adt=0;
+    else if(!S.stopped){
+      step(dt);
+      if(st){settleT+=dt;if(settleT>=10){S.stopped=true;dirty=true;
+        if(S.mode==='rc')S.Vc=S.sw==='charge'?S.eps:0;else S.IL=S.sw==='charge'?S.eps/S.RL:0}}
+      acc+=dt;if(acc>0.1)dirty=true;
+    }
+    if(dirty){acc=0;dirty=false;drawStatic();drawGraph()}else M=model();
+  }
+  spin(adt);
+  if(S.dim==='2d')dots2D(adt);
+  else if(ok3){if(needBuild)build();if(S.spin&&!reduce.matches)world.rotation.y+=dt*.35;dyn3(adt);ctl.update();ren.render(scene,cam)}
+  requestAnimationFrame(frame);
+}
+function start(d){
+  if(d&&typeof d==='object')for(const k of Object.keys(d))if(k in S&&k!=='dim')S[k]=d[k];
+  buildControls();renderStudy();drawStatic();drawGraph();requestAnimationFrame(frame);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
